@@ -678,3 +678,8 @@ textarea {
     width: min(95vw, 490px);
   }
 }
+
+.footer-brand{display:flex;align-items:center;gap:4px;min-width:0}
+.admin-star{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:#999;font-size:16px;text-decoration:none}
+.admin-star:hover,.admin-star:focus-visible{color:#fff}
+@media(max-width:480px){.footer-brand{gap:0}.admin-star{min-width:36px}.footer-brand .brand{gap:6px;letter-spacing:.6px;font-size:10px}.footer-brand .brand svg{width:24px}footer{gap:8px}}

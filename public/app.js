@@ -141,7 +141,7 @@ function render() {
     collection() +
     info() +
     "</main><footer>" +
-    brand() +
+    '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
     '<span>© Effortless Craft</span><a href="' +
     url() +
     '">↑ ' +

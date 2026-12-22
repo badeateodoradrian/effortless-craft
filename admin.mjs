@@ -106,7 +106,8 @@ export async function admin(req, env) {
     return new Response(r.body, { status: r.status, headers: h });
   }
   if (!path.startsWith("/admin/api/")) return json({}, 404);
-  if (!env.DB || typeof env.ADMIN_KEY !== "string" || env.ADMIN_KEY.length === 0)
+  if (!env.DB) return json({ error: "setup_db" }, 503);
+  if (typeof env.ADMIN_KEY !== "string" || env.ADMIN_KEY.length === 0)
     return json({ error: "setup" }, 503);
   const secret = env.ADMIN_KEY,
     method = req.method;
