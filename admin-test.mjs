@@ -5,7 +5,7 @@ import worker from "./worker.mjs";
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("schema.sql", "utf8"));
 const env = {
-  ADMIN_KEY: "x-test-only-not-a-real-admin-key-1234567",
+  ADMIN_KEY: "Test123",
   ORDERS_ENABLED: "false",
   DB: {
     prepare(sql) {
@@ -106,7 +106,7 @@ const logout = await call("/admin/api/logout", 200, { data: {} });
 assert.match(logout.headers.get("Set-Cookie"), /Max-Age=0/);
 env.ADMIN_KEY = "";
 await call("/admin/api/dashboard", 503);
-env.ADMIN_KEY = "x-test-only-not-a-real-admin-key-1234567";
+env.ADMIN_KEY = "Test123";
 for (let n = 0; n < 10; n++)
   await call("/admin/api/login", 401, { data: { key: "wrong" }, cookie: "" });
 await call("/admin/api/login", 429, { data: { key: "wrong" }, cookie: "" });
