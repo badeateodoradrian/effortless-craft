@@ -686,3 +686,12 @@ textarea {
 
 
 .locker-choice{border:1px solid #444;border-radius:10px;padding:14px;margin:18px 0;color:#fff}.locker-choice h3{margin:0 0 8px;font-size:18px}.locker-choice p{font-size:13px;margin:8px 0;color:#bbb}.locker-map{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;border:1px solid #777;border-radius:5px;padding:10px 12px}.locker-map[hidden]{display:none}.locker-link{display:inline-flex;min-height:44px;align-items:center;text-decoration:underline;text-underline-offset:4px}.locker-overlay{position:fixed;inset:0;z-index:10;background:#151516;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.locker-close{min-height:48px;color:white;background:#151516;border-bottom:1px solid #555;text-align:left;padding:12px 18px}.locker-overlay iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}
+
+/* Original signature lockup: preserve its aspect ratio in every placement. */
+header{height:100px}
+.brand-logo{display:block;width:124px;height:auto;max-width:100%;object-fit:contain;flex-shrink:0}
+footer .brand-logo{width:140px}
+.dialog-brand{display:flex;justify-content:center;margin:0 0 16px}
+.dialog-brand .brand-logo{width:125px}
+@media(max-width:800px){header{height:84px}header .brand-logo{width:105px}footer .brand-logo{width:113px}}
+@media(max-width:480px){footer .brand-logo{width:99px}.dialog-brand .brand-logo{width:108px}footer{min-height:108px;height:auto;padding-block:12px}.admin-star{min-width:36px}}

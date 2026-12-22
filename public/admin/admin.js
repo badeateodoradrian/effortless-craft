@@ -63,7 +63,7 @@ function message(e) {
 }
 function login(error = "") {
   data = null;
-  root.innerHTML = `<article class="login"><div class="brand">EFFORTLESS CRAFT</div><h1>SHIELD Admin</h1><p>Acces privat pentru administrarea magazinului.</p><form id="login"><label>Parolă de administrator<input type="password" name="key" autocomplete="current-password" maxlength="512" required></label><div class="error" role="alert">${esc(error)}</div><button class="primary">Autentificare</button></form><a href="/">Înapoi la magazin</a></article>`;
+  root.innerHTML = `<article class="login"><img class="admin-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1><p>Acces privat pentru administrarea magazinului.</p><form id="login"><label>Parolă de administrator<input type="password" name="key" autocomplete="current-password" maxlength="512" required></label><div class="error" role="alert">${esc(error)}</div><button class="primary">Autentificare</button></form><a href="/">Înapoi la magazin</a></article>`;
   root.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.currentTarget,
@@ -146,7 +146,7 @@ function shipping() {
 }
 function render() {
   const s = data.stats;
-  root.innerHTML = `<header><div><div class="brand">EFFORTLESS CRAFT</div><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Mod demonstrativ · comenzile reale sunt dezactivate"} · SAMEDAY manual</div><div class="cards">${[
+  root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Mod demonstrativ · comenzile reale sunt dezactivate"} · SAMEDAY manual</div><div class="cards">${[
     ["Solicitări", s.count],
     ["Noi", s.fresh || 0],
     ["Valoare comenzi", money(s.total)],

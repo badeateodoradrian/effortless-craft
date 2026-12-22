@@ -32,9 +32,8 @@ const truck = icon(
   "M2 17V5h13v12H8M2 17h2m11-9h4l3 5v4h-1m-6 0h2M8 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0M21 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
 );
 const card = icon("M2 5h20v14H2zM2 10h20M6 15h4");
-const mark = `<svg width="36" height="40" viewBox="0 0 36 40" fill="currentColor" aria-hidden="true"><path d="M1 1h34v6H7v6h21v6H7v4l11 9 11-9V12l6-3v17L18 40 1 26Z"/></svg>`;
-const brand = () =>
-  `<a class="brand" href="${url()}">${mark}<span>EFFORTLESS<br>CRAFT</span></a>`;
+const logo = '<img class="brand-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary.">';
+const brand = () => `<a class="brand" href="${url()}" aria-label="EFFORTLESS CRAFT">${logo}</a>`;
 const shipping = () =>
   t("Livrare gratuită la easybox", "Free easybox delivery");
 const payment = () => t("Plată ramburs", "Pay on pickup");
@@ -198,7 +197,7 @@ function openLockerPicker(config, form, selected, failed) {
 }
 function show(title, body) {
   closeLockerPicker();
-  modal.innerHTML = `<div class="top"><h2 id="modalTitle">${title}</h2><button data-action="close" aria-label="${t("Închide", "Close")}">×</button></div>${body}`;
+  modal.innerHTML = `<div class="dialog-brand">${logo}</div><div class="top"><h2 id="modalTitle">${title}</h2><button data-action="close" aria-label="${t("Închide", "Close")}">×</button></div>${body}`;
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }

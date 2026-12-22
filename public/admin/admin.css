@@ -254,3 +254,7 @@ nav button[aria-current="true"] {
     font-size: 13px;
   }
 }
+
+.admin-logo{display:block;width:130px;height:auto;max-width:100%;object-fit:contain;margin-bottom:8px}
+.login .admin-logo{width:190px;margin:0 auto 20px}
+@media(max-width:480px){header .admin-logo{width:105px}.login .admin-logo{width:164px}}
