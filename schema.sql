@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS orders (
+ id TEXT PRIMARY KEY NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ kind TEXT NOT NULL CHECK(kind IN ('order','quote')),
+ lang TEXT NOT NULL,
+ customer TEXT NOT NULL,
+ email TEXT NOT NULL,
+ phone TEXT NOT NULL,
+ details TEXT NOT NULL,
+ total_ron INTEGER,
+ status TEXT NOT NULL DEFAULT 'new'
+);

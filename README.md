@@ -1,0 +1,22 @@
+# SHIELD · Effortless Craft
+
+Magazin RO / EN cu imagini de concept generate pe baza referințelor. Fotografiile finale, specificațiile, identitatea comerciantului, contactul public, condițiile comerciale, retururile și informarea privind datele personale sunt încă de completat. Domeniul propus este effortlesscraft.com. Nicio configurație DNS nu este inclusă.
+
+## Teste locale
+
+Cu Node.js 24, din directorul proiectului, rulează `node test.mjs` pentru verificarea API și `node local.mjs` pentru a simula fluxul complet la http://127.0.0.1:8787. Folosește doar date fictive. Simulatorul stochează date exclusiv în memorie și le pierde la oprire. Modul local simulează inclusiv confirmarea comenzii. Deschiderea directă a public/index.html prezintă doar interfața demonstrativă.
+
+## Publicare
+
+1. Conectează depozitul GitHub badeateodoradrian/effortless-craft, ramura main. Fișierul wrangler.toml este la rădăcină. Nu încărca date de clienți sau credențiale.
+2. În Cloudflare Workers conectează proiectul GitHub, fără pas de build, cu comanda de deploy `npx wrangler@4 deploy`. Alternativ, din terminal autentificat cu `npx wrangler@4 login`, rulează direct aceeași comandă de deploy. Verifică versiunea demonstrativă pe workers.dev. Domeniul personalizat poate fi adăugat ulterior.
+3. Pentru stocarea comenzilor folosește `npx wrangler@4 d1 create shield-orders`. Decomentează secțiunea d1_databases din wrangler.toml și înlocuiește identificatorul cu cel primit. Rulează `npx wrangler@4 d1 execute shield-orders --remote --file=schema.sql`. Păstrează ORDERS_ENABLED pe false până la finalizarea pregătirilor.
+4. Configurează limite pentru POST /api/orders în Cloudflare și testează cu date fictive într-un mediu de test cu D1 separat. Verifică ofertele și comenzile în consola privată D1, tabelul orders. Validează prețurile, livrarea, stocurile, documentele comerciale și de confidențialitate, accesul operatorilor și perioada de păstrare a datelor. Confirmă că serviciul easybox cu ramburs este activ la curier. După aceste verificări setează ORDERS_ENABLED la "true" și republică.
+5. Prețurile apar în public/app.js și worker.mjs. Serverul recalculează totalul. La modificări actualizează și testele. Maximum 10 bucăți per model în această versiune.
+
+Nu există panou public de administrare. Verifică solicitările noi în D1 prin SELECT * FROM orders WHERE status='new' ORDER BY created_at DESC. Punctul easybox este introdus manual. Verificarea locației, confirmarea către client și generarea AWB se fac manual. Nu sunt incluse notificări automate, integrare cu stocuri sau API Sameday. O comandă se consideră înregistrată doar după răspunsul pozitiv al serverului. Nu există plăți online pe site.
+
+Documentație
+- https://developers.cloudflare.com/workers/wrangler/configuration/
+- https://developers.cloudflare.com/d1/get-started/
+- https://developers.cloudflare.com/workers/ci-cd/builds/
