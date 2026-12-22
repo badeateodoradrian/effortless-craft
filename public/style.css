@@ -695,3 +695,8 @@ footer .brand-logo{width:140px}
 .dialog-brand .brand-logo{width:125px}
 @media(max-width:800px){header{height:84px}header .brand-logo{width:105px}footer .brand-logo{width:113px}}
 @media(max-width:480px){footer .brand-logo{width:99px}.dialog-brand .brand-logo{width:108px}footer{min-height:108px;height:auto;padding-block:12px}.admin-star{min-width:36px}}
+
+/* Larger original brand lockup, without distortion. */
+header{height:184px}header .brand-logo{width:250px}footer{min-height:184px;height:auto}footer .brand-logo{width:230px}.dialog-brand .brand-logo{width:240px}
+@media(max-width:800px){header{height:140px}header .brand-logo{width:180px}footer .brand-logo{width:180px}.dialog-brand .brand-logo{width:220px}footer{min-height:140px}}
+@media(max-width:365px){header .brand-logo{width:155px}header{height:120px}footer .brand-logo{width:150px}}
