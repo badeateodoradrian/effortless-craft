@@ -6,7 +6,10 @@ import worker from "./worker.mjs";
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("schema.sql", "utf8"));
 const env = {
-  ORDERS_ENABLED: "true",
+  ORDERS_ENABLED: process.env.DEMO_ONLY === "1" ? "false" : "true",
+  SAMEDAY_LOCKER_CLIENT_ID: process.env.TEST_LOCKER_CLIENT_ID,
+  SAMEDAY_LOCKER_API_USERNAME: process.env.TEST_LOCKER_USERNAME,
+  ASSETS: { fetch: async () => new Response(readFileSync("public/locker-picker.html"), {headers:{"Content-Type":"text/html; charset=utf-8"}}) },
   DB: {
     prepare(sql) {
       const stmt = db.prepare(sql);
@@ -26,6 +29,7 @@ const files = {
   "/": "text/html; charset=utf-8",
   "/style.css": "text/css",
   "/app.js": "text/javascript",
+  "/locker-picker.js": "text/javascript",
   "/models.webp": "image/webp",
   "/pro.webp": "image/webp",
 };
@@ -47,7 +51,7 @@ http
       );
       return;
     }
-    if (!["/api/orders", "/api/status"].includes(req.url)) {
+    if (!["/api/orders", "/api/status", "/api/locker-config", "/locker-picker.html"].includes(req.url)) {
       res.writeHead(404).end();
       return;
     }

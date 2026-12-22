@@ -35,7 +35,9 @@ function parse(body) {
     if (!valid(body.details, 5, 1000)) return;
     details = { model: "BESPOKE", message: body.details.trim() };
   } else {
-    const { county, city, locker, items } = body;
+    const { county, city, locker, items, lockerId, lockerAddress } = body;
+    if (lockerId !== undefined && (!Number.isSafeInteger(lockerId) || lockerId <= 0 || !valid(lockerAddress, 2, 240))) return;
+    if (lockerId === undefined && lockerAddress !== undefined) return;
     if (
       ![county, city, locker].every((v) => valid(v)) ||
       !Array.isArray(items) ||
@@ -49,6 +51,7 @@ function parse(body) {
       county,
       city,
       locker,
+      ...(lockerId !== undefined ? { lockerId, lockerAddress: lockerAddress.trim(), lockerSource: "sameday-plugin", lockerVerified: false } : { lockerSource: "manual", lockerVerified: false }),
       shipping: "easybox",
       payment: "COD",
       items: items.flatMap((n, i) =>
@@ -74,6 +77,18 @@ export default {
       return admin(request, env);
     const live = !!env.DB && env.ORDERS_ENABLED === "true";
     if (url.pathname === "/api/status") return reply({ live });
+    if (url.pathname === "/api/locker-config") {
+      const clientId = env.SAMEDAY_LOCKER_CLIENT_ID;
+      const apiUsername = env.SAMEDAY_LOCKER_API_USERNAME;
+      return reply(valid(clientId, 2, 160) && valid(apiUsername, 2, 160) ? { enabled: true, clientId, apiUsername } : { enabled: false });
+    }
+    if (url.pathname === "/locker-picker.html") {
+      const asset = await env.ASSETS.fetch(request);
+      const h = new Headers(asset.headers);
+      h.set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://cdn.sameday.ro; style-src 'unsafe-inline'; frame-src https://cdn.sameday.ro; connect-src https://cdn.sameday.ro; img-src https://cdn.sameday.ro data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'");
+      h.set("Cache-Control", "no-store");
+      return new Response(asset.body,{status:asset.status,headers:h});
+    }
     if (url.pathname !== "/api/orders") return env.ASSETS.fetch(request);
     if (!live) return reply({ error: "closed" }, 503);
     if (request.method !== "POST") return reply({}, 405);

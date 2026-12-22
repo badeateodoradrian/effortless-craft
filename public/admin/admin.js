@@ -112,6 +112,8 @@ function dispatchText(o) {
     d.county,
     d.city,
     d.locker,
+    d.lockerAddress,
+    d.lockerId ? "ID easybox: " + d.lockerId + " (de verificat la SAMEDAY)" : "Easybox introdus manual · verifică înainte de expediere",
     "Ramburs: " + money(o.total_ron),
     ...(d.items || []).map((x) => `SHIELD ${x.model} × ${x.quantity}`),
   ]

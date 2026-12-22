@@ -80,7 +80,19 @@ await check(
   },
   201,
 );
-assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 2);
+const lockerOrderId = crypto.randomUUID();
+await check({ id: lockerOrderId, lockerId: 12345, lockerAddress: "Test address" }, 201);
+const savedLocker = JSON.parse(db.prepare("SELECT details FROM orders WHERE id=?").get(lockerOrderId).details);
+assert.equal(savedLocker.lockerId, 12345);
+assert.equal(savedLocker.lockerAddress, "Test address");
+assert.equal(savedLocker.lockerVerified, false);
+for (const lockerId of [0, -1, 1.1, "123", null, Number.MAX_SAFE_INTEGER+1]) await check({id:crypto.randomUUID(), lockerId, lockerAddress:"Test address"},400);
+await check({id:crypto.randomUUID(), lockerId: 123},400);
+await check({id:crypto.randomUUID(), lockerAddress: "Test address"},400);
+assert.deepEqual(await (await worker.fetch(new Request(origin+"/api/locker-config"), env)).json(), {enabled:false});
+env.SAMEDAY_LOCKER_CLIENT_ID="test-client"; env.SAMEDAY_LOCKER_API_USERNAME="test-username";
+assert.deepEqual(await (await worker.fetch(new Request(origin+"/api/locker-config"), env)).json(), {enabled:true, clientId:"test-client",apiUsername:"test-username"});
+assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 3);
 env.ORDERS_ENABLED = "false";
 await check({}, 503);
 console.log("Order and quote tests passed");

@@ -81,8 +81,8 @@ function info() {
     [
       t("Cum aleg punctul easybox?", "How do I choose an easybox?"),
       t(
-        "Scrie județul, localitatea și denumirea sau adresa exactă a easybox-ului în formular. Verificăm manual punctul înainte de expediere.",
-        "Enter the county, town and exact locker name or address at checkout. We check the location manually before dispatch.",
+        "Alege easybox-ul de pe hartă când selectorul integrat este disponibil. Alternativ, consultă harta oficială și completează denumirea sau adresa. Verificăm punctul înainte de expediere.",
+        "Choose a locker on the map when the integrated picker is available, or use the official map and enter its name or address. We check the location before dispatch.",
       ),
     ],
     [
@@ -151,7 +151,53 @@ function render() {
     $("#" + page).scrollIntoView();
   else window.scrollTo(0, 0);
 }
+// A fresh sandbox for every selection; no contact or payment details are sent to the SDK.
+let lockerCleanup = null;
+function closeLockerPicker() { if (lockerCleanup) lockerCleanup(); }
+function normalizeLocker(msg) {
+  if (!msg || msg.oohType !== 0 || !Number.isSafeInteger(msg.lockerId) || msg.lockerId <= 0) return null;
+  for (const [k, max] of [["name",160],["county",160],["city",160],["address",240]]) {
+    if (typeof msg[k] !== "string" || msg[k].trim().length < 2 || msg[k].length > max || msg[k].includes("\0")) return null;
+  }
+  return {id:msg.lockerId,name:msg.name.trim(),county:msg.county.trim(),city:msg.city.trim(),address:msg.address.trim()};
+}
+function openLockerPicker(config, form, selected, failed) {
+  closeLockerPicker();
+  const channel = crypto.randomUUID();
+  const panel = document.createElement("div");
+  panel.className = "locker-overlay";
+  const close = document.createElement("button");
+  close.type = "button"; close.className = "locker-close";
+  close.textContent = t("Înapoi la comandă ×", "Back to checkout ×");
+  const frame = document.createElement("iframe");
+  frame.title = t("Harta easybox SAMEDAY", "SAMEDAY easybox map");
+  frame.setAttribute("sandbox", "allow-scripts allow-forms");
+  frame.referrerPolicy = "no-referrer";
+  frame.src = "/locker-picker.html#" + channel;
+  panel.append(close,frame);
+  const timer = setTimeout(() => { closeLockerPicker(); failed(); }, 18000);
+  let ready = false;
+  function receive(event) {
+    if (event.source !== frame.contentWindow || event.origin !== "null" || event.data?.channel !== channel) return;
+    switch(event.data.type) {
+      case "ready":
+        if (ready) return;
+        ready = true;
+        frame.contentWindow.postMessage({channel,type:"init",config,lang:t("ro","en"),city:form.elements.city.value.trim(),county:form.elements.county.value.trim()},"*");
+        break;
+      case "opened": clearTimeout(timer); break;
+      case "error": closeLockerPicker(); failed(); break;
+      case "closed": closeLockerPicker(); break;
+      case "selected": { const locker = normalizeLocker(event.data.result); closeLockerPicker(); if (locker) selected(locker); else failed(); break; }
+    }
+  }
+  lockerCleanup = () => { clearTimeout(timer); window.removeEventListener("message",receive); panel.remove(); lockerCleanup=null; if (form.isConnected) form.querySelector("#lockerPicker").focus(); };
+  window.addEventListener("message",receive);
+  close.onclick=closeLockerPicker;
+  modal.append(panel); close.focus();
+}
 function show(title, body) {
+  closeLockerPicker();
   modal.innerHTML = `<div class="top"><h2 id="modalTitle">${title}</h2><button data-action="close" aria-label="${t("Închide", "Close")}">×</button></div>${body}`;
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
@@ -204,7 +250,7 @@ function checkout(quote) {
  ${
    quote
      ? `<label>${t("Detalii despre personalizare", "Customisation details")}<textarea name="details" required minlength="5" maxlength="1000"></textarea></label>`
-     : field(
+     : `<section class="locker-choice" aria-label="${t("Livrare la easybox", "Easybox delivery")}"><h3>${t("Alege easybox", "Choose an easybox")}</h3><button class="locker-map" type="button" id="lockerPicker" hidden>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Poți consulta harta oficială SAMEDAY.", "You can browse the official SAMEDAY map.")}</p><a class="locker-link" href="https://sameday.ro/easybox-/" target="_blank" rel="noopener noreferrer">${t("Harta oficială easybox ↗", "Official easybox map ↗")}</a></section>` + field(
          "county",
          t("Județ / București", "County / Bucharest"),
          "text",
@@ -229,6 +275,27 @@ function checkout(quote) {
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
   );
   const form = $("form");
+  let selectedLocker = null;
+  if (!quote) {
+    const picker = form.querySelector("#lockerPicker");
+    const status = form.querySelector("#lockerStatus");
+    for (const name of ["county", "city", "locker"]) form.elements[name].addEventListener("input", () => {
+      if (selectedLocker) { selectedLocker = null; status.textContent = t("Locație modificată manual; verificăm înainte de expediere.", "Location edited manually; we will verify before dispatch."); }
+    });
+    fetch("/api/locker-config", {cache:"no-store"}).then(r => r.json()).then(config => {
+      if (!form.isConnected) return;
+      if (!config.enabled) { status.textContent = t("Selectorul integrat așteaptă activarea SAMEDAY. Folosește harta oficială și completează câmpurile.", "The integrated picker is awaiting SAMEDAY activation. Use the official map and fill in the fields."); return; }
+      picker.hidden = false;
+      status.textContent = t("Selectează un locker sau completează manual.", "Select a locker or enter it manually.");
+      picker.onclick = () => openLockerPicker(config, form, (locker) => {
+        selectedLocker = locker;
+        form.elements.county.value = locker.county;
+        form.elements.city.value = locker.city;
+        form.elements.locker.value = locker.name;
+        status.textContent = locker.name + " · " + locker.address + " · ID " + locker.id;
+      }, () => { status.textContent = t("Harta nu a putut fi deschisă. Folosește harta oficială sau încearcă din nou.", "The map could not be opened. Use the official map or try again."); });
+    }).catch(() => { if (form.isConnected) status.textContent = t("Harta integrată este indisponibilă. Folosește harta oficială.", "Integrated map unavailable. Use the official map."); });
+  }
   const id = crypto.randomUUID();
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -270,6 +337,7 @@ function checkout(quote) {
           lang: t("ro", "en"),
           items: quote ? null : bag,
           ...data,
+          ...(selectedLocker ? { lockerId: selectedLocker.id, lockerAddress: selectedLocker.address } : {}),
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -296,7 +364,7 @@ function checkout(quote) {
 }
 document.addEventListener("click", (e) => {
   const button = e.target.closest("button[data-action]");
-  if (e.target.closest("dialog a")) modal.close();
+  if (e.target.closest("dialog a:not([target=\"_blank\"])")) modal.close();
   if (!button || busy) return;
   const { action, i } = button.dataset;
   switch (action) {
@@ -335,8 +403,9 @@ document.addEventListener("click", (e) => {
   }
 });
 modal.oncancel = (e) => {
-  if (busy) e.preventDefault();
+  if (busy || lockerCleanup) { e.preventDefault(); if (!busy) closeLockerPicker(); }
 };
+modal.addEventListener("close", closeLockerPicker);
 window.addEventListener("hashchange", render);
 render();
 if (location.protocol !== "file:")
@@ -346,3 +415,4 @@ if (location.protocol !== "file:")
       live = data.live === true;
     })
     .catch(() => {});
+

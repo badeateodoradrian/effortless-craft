@@ -30,3 +30,9 @@ Comenzi reale: ORDERS_ENABLED=false. D1 shield-orders-eu este dedicată magazinu
 ### SAMEDAY
 
 În modul manual, copiază datele comenzii către easyway, generează AWB manual și înscrie referința în panou. Nu este transmisă automat nicio informație către SAMEDAY. Pentru integrarea API, confirmă accesul contractual, utilizatorul/parola API, serviciul easybox, identificatorii lockerelor, punctul de ridicare, coletul și rambursul. Folosește mediul de test și SDK-ul oficial https://github.com/sameday-courier/php-sdk și referința https://github.com/sameday-courier/php-sdk/blob/master/docs/reference.md. Ulterior, autentificarea și apelurile se fac exclusiv server-side cu secrete Cloudflare și lista de servicii confirmate; crearea AWB trebuie să fie explicită și idempotentă. Până la validare nu există apeluri curier în cod.
+
+### Harta SAMEDAY Locker Plugin
+
+Documentație: https://cdn.sameday.ro/locker-plugin/techdoc.html. Configurează în Cloudflare runtime variabilele `SAMEDAY_LOCKER_CLIENT_ID` și `SAMEDAY_LOCKER_API_USERNAME` cu valorile furnizate de SAMEDAY pentru domeniul de producție. Aceste două valori sunt parametri publici ai SDK-ului, nu parola contului ori date de autentificare API. Nu introduce parola SAMEDAY aici. Fără ambele valori, este disponibilă harta oficială externă și completarea manuală.
+
+Selectorul folosește un iframe sandbox separat, care nu primește datele de contact ale clientului. ID-ul numeric, numele, orașul, județul și adresa sunt preluate din callback și stocate în JSON-ul comenzii; datele introduse sau modificate manual nu primesc ID automat. Se validează forma datelor, nu existența lockerului în rețeaua SAMEDAY; verificarea efectivă trebuie efectuată înainte de expediere. Înainte de activarea comenzilor verifică SDK-ul cu credențialele reale pe domeniul autorizat, inclusiv comportamentul iframe-ului în Safari/iOS, și actualizează informarea privind confidențialitatea (SDK terț la cerere). ORDERS_ENABLED rămâne false.
