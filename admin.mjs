@@ -40,6 +40,10 @@ function equal(a, b) {
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
+async function passwordHash(password, salt) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  return toHex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, key, 256));
+}
 async function authorised(req, secret) {
   const token = req.headers
     .get("Cookie")
@@ -107,9 +111,15 @@ export async function admin(req, env) {
   }
   if (!path.startsWith("/admin/api/")) return json({}, 404);
   if (!env.DB) return json({ error: "setup_db" }, 503);
-  if (typeof env.ADMIN_KEY !== "string" || env.ADMIN_KEY.length === 0)
-    return json({ error: "setup" }, 503);
-  const secret = env.ADMIN_KEY,
+  const configured = typeof env.ADMIN_KEY === "string" && env.ADMIN_KEY.length > 0;
+  let fallback = null;
+  if (!configured) {
+    try {
+      fallback = await env.DB.prepare("SELECT salt, verifier, session_key FROM admin_credentials WHERE id=1").first();
+    } catch { return json({ error: "setup" }, 503); }
+    if (!fallback || !/^[0-9a-f]{32}$/.test(fallback.salt) || !/^[0-9a-f]{64}$/.test(fallback.verifier) || !/^[0-9a-f]{64}$/.test(fallback.session_key)) return json({ error: "setup" }, 503);
+  }
+  const secret = configured ? env.ADMIN_KEY : fallback.session_key,
     method = req.method;
   if (method !== "GET" && req.headers.get("Origin") !== new URL(req.url).origin)
     return json({ error: "origin" }, 403);
@@ -126,12 +136,10 @@ export async function admin(req, env) {
         .first();
       if (!attempt || attempt.attempts > 12)
         return json({ error: "rate" }, 429);
-      if (
-        !equal(
-          await sign(secret, "verify:" + data.key),
-          await sign(secret, "verify:" + secret),
-        )
-      )
+      const validPassword = configured
+        ? equal(await sign(secret, "verify:" + data.key), await sign(secret, "verify:" + secret))
+        : equal(await passwordHash(data.key, fallback.salt), fallback.verifier);
+      if (!validPassword)
         return json({ error: "auth" }, 401);
       const expiry = Math.floor(Date.now() / 1000) + 3600,
         nonce = toHex(crypto.getRandomValues(new Uint8Array(16)));
@@ -218,3 +226,4 @@ export async function admin(req, env) {
     return json({ error: "unavailable" }, 503);
   }
 }
+

@@ -106,8 +106,16 @@ const logout = await call("/admin/api/logout", 200, { data: {} });
 assert.match(logout.headers.get("Set-Cookie"), /Max-Age=0/);
 env.ADMIN_KEY = "";
 await call("/admin/api/dashboard", 503);
+const salt = "0123456789abcdef0123456789abcdef";
+const { pbkdf2Sync, randomBytes } = await import("node:crypto");
+db.prepare("INSERT INTO admin_credentials VALUES (1,?,?,?)").run(salt, pbkdf2Sync("Test123", salt, 100000, 32, "sha256").toString("hex"), randomBytes(32).toString("hex"));
+await call("/admin/api/dashboard", 401, {cookie:""});
+const fallbackLogin = await call("/admin/api/login", 200, { data: { key: "Test123" }, cookie:"" });
+await call("/admin/api/dashboard", 200, {cookie:fallbackLogin.headers.get("Set-Cookie").split(";")[0]});
 env.ADMIN_KEY = "Test123";
-for (let n = 0; n < 10; n++)
+await call("/admin/api/dashboard", 401, {cookie:fallbackLogin.headers.get("Set-Cookie").split(";")[0]});
+db.exec("DELETE FROM admin_attempts");
+for (let n = 0; n < 12; n++)
   await call("/admin/api/login", 401, { data: { key: "wrong" }, cookie: "" });
 await call("/admin/api/login", 429, { data: { key: "wrong" }, cookie: "" });
 console.log("Admin security, stock, order, customer and refund tests passed.");
