@@ -4,11 +4,11 @@ compatibility_date = "2026-03-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/admin", "/admin/*"]
 [vars]
 ORDERS_ENABLED = "false"
-# Uncomment after creating the D1 database and running schema.sql
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "shield-orders"
-# database_id = "REPLACE_WITH_D1_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shield-orders-eu"
+database_id = "a0f01bc3-9c71-498f-8aff-f93a4d053e68"

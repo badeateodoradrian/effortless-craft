@@ -20,3 +20,13 @@ Documentație
 - https://developers.cloudflare.com/workers/wrangler/configuration/
 - https://developers.cloudflare.com/d1/get-started/
 - https://developers.cloudflare.com/workers/ci-cd/builds/
+
+## Panoul privat de administrare
+
+Adresa /admin. Setează în Cloudflare Worker Settings → Variables and Secrets un secret numit ADMIN_KEY, minimum 32 caractere aleatorii (manager de parole). Nu îl introduce în GitHub. Worker-ul refuză API-ul dacă secretul lipsește. Sesiunea expiră după o oră; schimbarea cheii invalidează toate sesiunile. Există maximum 12 încercări de autentificare pe interval de 10 minute pentru întreg magazinul. Logout șterge cookie-ul browserului; cheia trebuie schimbată dacă o sesiune este compromisă. Nu activa colectarea datelor până la configurarea termenilor, confidențialității și protecției anti-abuz. Stocul este evidență internă, fără rezervări automate. Listele afișează ultimele 200 solicitări/clienți, statisticile agregă toate rândurile. Prețurile sunt fixe conform catalogului.
+
+Comenzi reale: ORDERS_ENABLED=false. D1 shield-orders-eu este dedicată magazinului. Pentru testare rulează node test.mjs și node admin-test.mjs.
+
+### SAMEDAY
+
+În modul manual, copiază datele comenzii către easyway, generează AWB manual și înscrie referința în panou. Nu este transmisă automat nicio informație către SAMEDAY. Pentru integrarea API, confirmă accesul contractual, utilizatorul/parola API, serviciul easybox, identificatorii lockerelor, punctul de ridicare, coletul și rambursul. Folosește mediul de test și SDK-ul oficial https://github.com/sameday-courier/php-sdk și referința https://github.com/sameday-courier/php-sdk/blob/master/docs/reference.md. Ulterior, autentificarea și apelurile se fac exclusiv server-side cu secrete Cloudflare și lista de servicii confirmate; crearea AWB trebuie să fie explicită și idempotentă. Până la validare nu există apeluri curier în cod.

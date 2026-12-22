@@ -1,3 +1,4 @@
+import { admin } from "./admin.mjs";
 const prices = [69, 99, 149, 249];
 const names = ["AIR", "CORE", "PRO", "SIGNATURE"];
 const reply = (data, status = 200) =>
@@ -69,6 +70,8 @@ function parse(body) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/"))
+      return admin(request, env);
     const live = !!env.DB && env.ORDERS_ENABLED === "true";
     if (url.pathname === "/api/status") return reply({ live });
     if (url.pathname !== "/api/orders") return env.ASSETS.fetch(request);

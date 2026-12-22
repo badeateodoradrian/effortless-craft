@@ -1,0 +1,233 @@
+"use strict";
+const root = document.querySelector("#root");
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const money = (v) =>
+  new Intl.NumberFormat("ro-RO", {
+    style: "currency",
+    currency: "RON",
+    maximumFractionDigits: 0,
+  }).format(v || 0);
+const statuses = {
+  new: "Nouă",
+  confirmed: "Confirmată",
+  packing: "În pregătire",
+  shipped: "Expediată",
+  delivered: "Livrată",
+  cancelled: "Anulată",
+  returned: "Returnată",
+};
+const cod = {
+  pending: "În așteptare",
+  collected: "Încasat de curier",
+  remitted: "Virat în cont",
+  cancelled: "Anulat",
+};
+let data,
+  tab = "orders",
+  filter = "";
+async function api(name, deviceData) {
+  const r = await fetch("/admin/api/" + name, {
+    method: deviceData === undefined ? "GET" : "POST",
+    headers:
+      deviceData === undefined ? {} : { "Content-Type": "application/json" },
+    body: deviceData === undefined ? undefined : JSON.stringify(deviceData),
+    cache: "no-store",
+  });
+  let d;
+  try {
+    d = await r.json();
+  } catch {
+    throw Error("unavailable");
+  }
+  if (!r.ok) throw Error(d.error || "unavailable");
+  return d;
+}
+function message(e) {
+  return (
+    {
+      setup:
+        "Accesul nu este încă configurat. Setează secretul ADMIN_KEY în Cloudflare.",
+      auth: "Autentificare necesară sau cheie incorectă.",
+      rate: "Prea multe încercări. Încearcă din nou în 10 minute.",
+      invalid: "Verifică datele introduse.",
+      unavailable: "Serviciul este momentan indisponibil.",
+    }[e.message] || "Operațiunea nu a reușit."
+  );
+}
+function login(error = "") {
+  data = null;
+  root.innerHTML = `<article class="login"><div class="brand">EFFORTLESS CRAFT</div><h1>SHIELD Admin</h1><p>Acces privat pentru administrarea magazinului.</p><form id="login"><label>Cheie de administrator<input type="password" name="key" autocomplete="current-password" maxlength="512" required></label><div class="error" role="alert">${esc(error)}</div><button class="primary">Autentificare</button></form><a href="/">Înapoi la magazin</a></article>`;
+  root.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget,
+      b = f.querySelector("button");
+    b.disabled = true;
+    try {
+      await api("login", { key: f.key.value });
+      f.reset();
+      await load();
+    } catch (e) {
+      f.querySelector(".error").textContent = message(e);
+      f.reset();
+    } finally {
+      b.disabled = false;
+    }
+  };
+}
+async function load() {
+  try {
+    data = await api("dashboard");
+    render();
+  } catch (e) {
+    login(message(e));
+  }
+}
+const options = (map, v) =>
+  Object.entries(map)
+    .map(
+      ([key, label]) =>
+        `<option value="${key}" ${key === v ? "selected" : ""}>${label}</option>`,
+    )
+    .join("");
+const details = (o) => {
+  try {
+    return JSON.parse(o.details);
+  } catch {
+    return {};
+  }
+};
+function dispatchText(o) {
+  const d = details(o);
+  return [
+    o.customer,
+    o.phone,
+    o.email,
+    d.county,
+    d.city,
+    d.locker,
+    "Ramburs: " + money(o.total_ron),
+    ...(d.items || []).map((x) => `SHIELD ${x.model} × ${x.quantity}`),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+function orders() {
+  const rows = data.orders.filter((o) =>
+    JSON.stringify(o).toLowerCase().includes(filter.toLowerCase()),
+  );
+  return `<div class="bar"><h2>Comenzi și oferte</h2><input id="filter" placeholder="Caută client, AWB, model…" value="${esc(filter)}"></div><div class="list" id="orders">${
+    rows.length
+      ? rows
+          .map((o) => {
+            const d = details(o);
+            return `<article><div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? d.message : dispatchText(o))}</p><form data-id="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele easybox</button>' : ""}</div><p role="status"></p></form></article>`;
+          })
+          .join("")
+      : "<article><h3>Nicio solicitare găsită</h3><p>Comenzile reale sunt dezactivate. Nu sunt afișate date fictive.</p></article>"
+  }</div>`;
+}
+function products() {
+  return `<h2>Produse și stocuri</h2><p>Prețurile sunt cele publicate în magazin. Stocul este deocamdată o evidență internă, fără rezervări automate.</p><div class="grid">${data.products.map((p) => `<article><span class="brand">SHIELD</span><h2>${esc(p.sku)}</h2><p>${p.price == null ? "Cere ofertă" : money(p.price)}</p><form data-sku="${esc(p.sku)}"><label>Bucăți în stoc<input name="stock" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${esc(p.stock)}" required></label><button class="primary">Actualizează stocul</button><p role="status"></p></form></article>`).join("")}</div>`;
+}
+function customers() {
+  return `<h2>Clienți</h2><div class="list">${data.customers.length ? data.customers.map((c) => `<article><h3>${esc(c.customer)}</h3><p>${esc(c.email)} · ${esc(c.phone)}</p><span class="label">${esc(c.requests)} solicitări</span></article>`).join("") : "<article>Nu există clienți înregistrați.</article>"}</div>`;
+}
+function shipping() {
+  return `<h2>Expedieri SAMEDAY</h2><article><span class="label">Easyway manual</span><h3>Pregătește coletul</h3><p>Dintr-o comandă copiază datele destinatarului, lockerul și rambursul. Folosește contul tău SAMEDAY pentru expediere, apoi salvează AWB-ul în comandă.</p><a href="https://sameday.ro/easyway/" target="_blank" rel="noopener noreferrer">Deschide SAMEDAY easyway</a><hr><h3>API comercial · inactiv</h3><p>Accesul API, serviciul easybox, punctul de expediere și codurile serviciilor trebuie confirmate de SAMEDAY. Nicio cerere API sau generare AWB nu este executată.</p><a href="https://eawb.sameday.ro/" target="_blank" rel="noopener noreferrer">Portal eAWB</a></article>`;
+}
+function render() {
+  const s = data.stats;
+  root.innerHTML = `<header><div><div class="brand">EFFORTLESS CRAFT</div><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Mod demonstrativ · comenzile reale sunt dezactivate"} · SAMEDAY manual</div><div class="cards">${[
+    ["Solicitări", s.count],
+    ["Noi", s.fresh || 0],
+    ["Valoare comenzi", money(s.total)],
+    ["Ramburs virat", money(s.remitted)],
+  ]
+    .map(
+      ([label, v]) =>
+        `<div class="card"><span>${label}</span><b>${esc(v)}</b></div>`,
+    )
+    .join("")}</div><nav aria-label="Administrare">${[
+    ["orders", "Comenzi"],
+    ["products", "Produse & stocuri"],
+    ["customers", "Clienți"],
+    ["cash", "Rambursuri"],
+    ["shipping", "Expedieri"],
+  ]
+    .map(
+      ([key, label]) =>
+        `<button data-tab="${key}" aria-current="${tab === key}">${label}</button>`,
+    )
+    .join(
+      "",
+    )}</nav><section id="panel">${tab === "orders" ? orders() : tab === "products" ? products() : tab === "customers" ? customers() : tab === "cash" ? `<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează manual starea rambursului în fiecare comandă pe baza extrasului/raportului curierului.</p>` : shipping()}</section>`;
+  root.querySelector("#refresh").onclick = load;
+  root.querySelector("#logout").onclick = async () => {
+    try {
+      await api("logout", {});
+      login();
+    } catch (e) {
+      alert(message(e));
+    }
+  };
+  root.querySelectorAll("[data-tab]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        tab = b.dataset.tab;
+        render();
+      }),
+  );
+  const search = root.querySelector("#filter");
+  if (search)
+    search.oninput = () => {
+      filter = search.value;
+      const cursor = search.selectionStart;
+      render();
+      const i = root.querySelector("#filter");
+      i.focus();
+      i.setSelectionRange(cursor, cursor);
+    };
+  root.querySelectorAll("form[data-id],form[data-sku]").forEach((f) => {
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const b = f.querySelector(".primary"),
+        status = f.querySelector("[role=status]");
+      b.disabled = true;
+      try {
+        const d = Object.fromEntries(new FormData(f));
+        if (f.dataset.id) {
+          await api("order", { id: f.dataset.id, ...d });
+        } else {
+          await api("stock", { sku: f.dataset.sku, stock: Number(d.stock) });
+        }
+        status.textContent = "Salvat.";
+        data = await api("dashboard");
+      } catch (e) {
+        status.textContent = message(e);
+      } finally {
+        b.disabled = false;
+      }
+    };
+    const c = f.querySelector(".copy");
+    if (c)
+      c.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(
+            dispatchText(data.orders.find((o) => o.id === f.dataset.id)),
+          );
+          f.querySelector("[role=status]").textContent = "Date copiate.";
+        } catch {
+          f.querySelector("[role=status]").textContent =
+            "Copiază manual datele afișate.";
+        }
+      };
+  });
+}
+load();

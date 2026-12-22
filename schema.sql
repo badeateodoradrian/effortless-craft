@@ -8,5 +8,13 @@ CREATE TABLE IF NOT EXISTS orders (
  phone TEXT NOT NULL,
  details TEXT NOT NULL,
  total_ron INTEGER,
- status TEXT NOT NULL DEFAULT 'new'
+ status TEXT NOT NULL DEFAULT 'new',
+ awb TEXT NOT NULL DEFAULT '',
+ cod_status TEXT NOT NULL DEFAULT 'pending',
+ notes TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS products (sku TEXT PRIMARY KEY, stock INTEGER NOT NULL DEFAULT 0 CHECK(stock>=0));
+INSERT OR IGNORE INTO products(sku) VALUES ('AIR'),('CORE'),('PRO'),('SIGNATURE'),('BESPOKE');
+CREATE INDEX IF NOT EXISTS orders_created_idx ON orders(created_at DESC);
+CREATE TABLE IF NOT EXISTS admin_attempts (slot INTEGER PRIMARY KEY, attempts INTEGER NOT NULL);
