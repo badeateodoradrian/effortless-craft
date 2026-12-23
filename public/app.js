@@ -56,17 +56,21 @@ const nav = () =>
     .map(([key, title]) => `<a href="${url(key)}">${title}</a>`)
     .join("");
 function header(page) {
-  return `<header>${brand()}<nav>${nav()}</nav><div class="tools"><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="#/${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
+  const mark = ids.includes(page) ? brand() :
+    `<a class="brand monogram" href="${url()}" aria-label="Effortless Craft"><img src="/brand/signature-white.webp" width="480" height="330" alt=""></a>`;
+  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="#/${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
  <button data-action="bag" aria-label="${t("Coș", "Bag")}">${icon("M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4")}<span id="count">${amount()}</span></button>
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
 }
 function hero() {
   const i = cycle[slide];
   return `<div class="visual">${photo(i)}</div>
- <div class="copy"><small>${t("Portofele minimaliste", "Minimalist wallets")}</small>
- <h1>SHIELD</h1><p>${t("Forma unui scut. Doar esențialul.", "The shape of a shield. Just the essentials.")}</p>
- <div class="actions"><a class="cta" href="${url("collection")}">${t("Descoperă colecția", "Explore collection")}${arrow}</a><span>${t("de la", "from")} <b>${money(69)}</b></span></div>
- ${benefits()}</div>
+ <div class="copy">
+   <div class="maker">EFFORTLESS CRAFT</div>
+   <p lang="en">Crafted beyond ordinary.</p>
+   <h1>SHIELD</h1>
+   <a class="discover" href="${url("collection")}">${t("Descoperă colecția", "Explore the collection")}${arrow}</a>
+ </div>
  <div class="controls"><div class="progress"><b>0${slide + 1}</b><div>${cycle.map((_, k) => `<button data-action="slide" data-i="${k}" aria-label="${nameOf(cycle[k])}" class="${slide === k ? "current" : ""}"></button>`).join("")}</div>05</div>
  <a aria-live="polite" href="${url(ids[i])}">${nameOf(i)} ${icon("M5 19 19 5M6 5h13v13")}</a>
  <button class="circle prev" data-action="prev" aria-label="${t("Anterior", "Previous")}">${arrow}</button><button class="circle" data-action="next" aria-label="${t("Următor", "Next")}">${arrow}</button></div>`;
@@ -99,7 +103,7 @@ function info() {
       ),
     ],
   ];
-  return `<section id="design" class="split"><div class="macro"></div><article><small>Design</small><h2>${t("Un contur de scut.", "A shield silhouette.")}</h2><p>${t("Două colțuri tăiate definesc profilul SHIELD. Pe suprafața fațetată, fiecare plan prinde lumina dintr-un alt unghi.", "Two clipped corners define the SHIELD profile. Each facet catches the light at a different angle.")}</p><a class="line" href="${url("bespoke")}">SHIELD BESPOKE ${arrow}</a></article></section>
+  return `<section id="design" class="split"><div class="macro"></div><article><h2>SHIELD PRO</h2><p>${t("Rotește ușor portofelul. Pe negrul mat, lumina trece de la o fațetă la alta și desenează de fiecare dată un alt relief.", "Turn the wallet slightly. Light moves from one matte black facet to the next, revealing a different pattern with every turn.")}</p><a class="line" href="${url("pro")}">${t("Vezi modelul", "View model")} ${arrow}</a></article></section>
  <section id="delivery" class="split"><article><small>${t("Livrare în România și Europa", "Delivery in Romania and Europe")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la punctul Packeta ales, în țările disponibile în rețea.", "Collect your parcel at your chosen Packeta pickup point in supported countries.")}</p></article>
  <div id="faq">${qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
 }

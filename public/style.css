@@ -49,7 +49,7 @@ nav,
 .brand,
 .lang,
 .controls,
-.actions,
+.discover,
 .benefits,
 .benefits span,
 .line,
@@ -199,17 +199,31 @@ p {
   font-size: 17px;
   line-height: 1.55;
 }
-.copy p {
-  font-size: clamp(18px, 1.58vw, 30px);
-  letter-spacing: -0.02em;
+header:has(.monogram) { height: 96px; }
+.monogram img { width: 100px; height: auto; }
+.maker {
+  font-size: clamp(12px, 1.12vw, 21px);
+  letter-spacing: .3em;
+  font-weight: 600;
 }
-.actions {
-  gap: 24px;
-  margin: 36px 0;
-  color: #aaa;
+.copy p {
+  font: italic clamp(23px, 2.2vw, 42px)/1.25 Georgia, serif;
+  margin-top: 8px;
+  color: #e2d6c6;
+}
+.copy h1 {
+  font: normal 9.5vw/1 Georgia, serif;
+  letter-spacing: -.045em;
+  margin: 3vw 0 1.7vw -.045em;
+}
+.discover {
+  width: fit-content;
+  min-height: 48px;
+  border-bottom: 1px solid #aa9784;
+  gap: 30px;
   font-size: 15px;
 }
-.actions b,
+.discover svg { width: 21px; }
 .progress b {
   color: white;
 }
@@ -536,14 +550,13 @@ textarea {
     font-size: 19.8vw;
     margin: 16px 0 8px;
   }
-  .copy p {
-    font-size: clamp(16px, 4.35vw, 22px);
-  }
-  .actions {
-    margin: 22px 0 0;
-    gap: 16px;
-    font-size: 14px;
-  }
+  header:has(.monogram) { height: 78px; }
+  .monogram img { width: 80px; }
+  .copy { text-align: center; padding-top: 28px; }
+  .maker { font-size: 11px; }
+  .copy p { font-size: 22px; margin-top: 5px; }
+  .copy h1 { font-size: min(17vw, 100px); margin: 20px 0 0; }
+  .discover { margin: 0 auto 10px; font-size: 14px; gap: 18px; }
   .cta {
     padding: 0 17px;
     gap: 16px;
@@ -600,16 +613,6 @@ textarea {
   .benefits span + span {
     padding-left: 8px;
   }
-  .copy .benefits {
-    position: absolute;
-    top: calc(100% + min(95vw, 490px) + 10px);
-    left: 0;
-    width: 100%;
-    justify-content: center;
-  }
-  .hero {
-    padding-bottom: 58px;
-  }
   section {
     padding: 38px var(--edge);
   }
@@ -645,10 +648,6 @@ textarea {
   }
 }
 @media (max-width: 365px) {
-  .actions {
-    gap: 8px;
-    font-size: 12px;
-  }
   .cta {
     font-size: 13px;
     gap: 8px;
