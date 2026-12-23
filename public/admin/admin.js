@@ -132,7 +132,7 @@ function orders() {
             return `<article><div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? d.message : dispatchText(o))}</p><form data-id="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele easybox</button>' : ""}</div><p role="status"></p></form></article>`;
           })
           .join("")
-      : "<article><h3>Nicio solicitare găsită</h3><p>Comenzile reale sunt dezactivate. Nu sunt afișate date fictive.</p></article>"
+      : "<article><h3>Nicio solicitare găsită</h3><p>Nu există solicitări înregistrate.</p></article>"
   }</div>`;
 }
 function products() {
@@ -146,7 +146,7 @@ function shipping() {
 }
 function render() {
   const s = data.stats;
-  root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Mod demonstrativ · comenzile reale sunt dezactivate"} · SAMEDAY manual</div><div class="cards">${[
+  root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Preluare comenzi indisponibilă"} · SAMEDAY manual</div><div class="cards">${[
     ["Solicitări", s.count],
     ["Noi", s.fresh || 0],
     ["Valoare comenzi", money(s.total)],
