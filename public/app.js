@@ -241,7 +241,7 @@ function checkout(quote) {
          .filter(Boolean)
          .join(" · ")
  }</b>
- <p class="notice">${live ? t("Datele sunt folosite pentru procesarea solicitării.", "Details are used to process your request.") : t("Mod demonstrativ. Folosește date fictive. Formularul nu transmite date.", "Demo mode. Use fictitious details. No data will be sent.")}</p>
+ <p class="notice">${live ? t("Datele sunt folosite pentru procesarea solicitării.", "Details are used to process your request.") : t("Preluarea comenzilor este momentan indisponibilă.", "Order submission is currently unavailable.")}</p>
  <form method="dialog">
  ${field("customer", t("Nume complet", "Full name"), "text", "name")}
  ${field("email", "Email", "email", "email", 'pattern=".+@.+[.].+"')}
@@ -270,7 +270,7 @@ function checkout(quote) {
        ) +
        `<p>${shipping()} · ${payment()}<br>${t("Plătești cu cardul la ridicare.", "Pay by card on collection.")}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
- <div role="alert"></div><button class="cta">${live ? submit : t("Testează formularul", "Test form")}${arrow}</button>
+ <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
   );
   const form = $("form");
@@ -283,7 +283,7 @@ function checkout(quote) {
     });
     fetch("/api/locker-config", {cache:"no-store"}).then(r => r.json()).then(config => {
       if (!form.isConnected) return;
-      if (!config.enabled) { status.textContent = t("Selectorul integrat așteaptă activarea SAMEDAY. Folosește harta oficială și completează câmpurile.", "The integrated picker is awaiting SAMEDAY activation. Use the official map and fill in the fields."); return; }
+      if (!config.enabled) { status.textContent = t("Consultă harta oficială SAMEDAY și completează câmpurile.", "Use the official SAMEDAY map and fill in the fields."); return; }
       picker.hidden = false;
       status.textContent = t("Selectează un locker sau completează manual.", "Select a locker or enter it manually.");
       picker.onclick = () => openLockerPicker(config, form, (locker) => {
@@ -314,11 +314,11 @@ function checkout(quote) {
     }
     if (!live) {
       show(
-        t("Test finalizat", "Test complete"),
+        t("Comenzi indisponibile", "Orders unavailable"),
         "<p>" +
           t(
-            "Datele au trecut verificarea locală. Nu s-a transmis nimic.",
-            "Local validation passed. Nothing was sent.",
+            "Solicitarea nu a fost transmisă.",
+            "Your request was not submitted.",
           ) +
           "</p>",
       );
