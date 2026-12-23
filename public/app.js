@@ -35,7 +35,7 @@ const card = icon("M2 5h20v14H2zM2 10h20M6 15h4");
 const logo = '<img class="brand-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary.">';
 const brand = () => `<a class="brand" href="${url()}" aria-label="EFFORTLESS CRAFT">${logo}</a>`;
 const shipping = () =>
-  t("Livrare gratuită la easybox", "Free easybox delivery");
+  t("Livrare gratuită la punct Packeta", "Free pickup point delivery");
 const payment = () => t("Plată ramburs", "Pay on pickup");
 const benefits = () =>
   `<div class="benefits"><span>${truck}${shipping()}</span><span>${card}${payment()}</span></div>`;
@@ -78,17 +78,17 @@ function collection() {
 function info() {
   const qa = [
     [
-      t("Cum aleg punctul easybox?", "How do I choose an easybox?"),
+      t("Cum aleg punctul de ridicare?", "How do I choose a pickup point?"),
       t(
-        "Alege easybox-ul de pe hartă când selectorul integrat este disponibil. Alternativ, consultă harta oficială și completează denumirea sau adresa. Verificăm punctul înainte de expediere.",
-        "Choose a locker on the map when the integrated picker is available, or use the official map and enter its name or address. We check the location before dispatch.",
+        "Alege un locker sau un punct de ridicare direct pe harta Packeta. Verificăm disponibilitatea înainte de expediere.",
+        "Choose a locker or pickup point on the Packeta map. We confirm availability before dispatch.",
       ),
     ],
     [
       t("Cum plătesc?", "How do I pay?"),
       t(
-        "Plătești ramburs, cu cardul la easybox, la ridicarea coletului. Magazinul nu îți cere datele cardului.",
-        "Pay by card at the easybox when you collect your parcel. We do not request your card details.",
+        "Plătești ramburs la ridicare, conform opțiunilor punctului ales. Magazinul nu îți cere datele cardului.",
+        "Pay on collection using the options available at your selected point. We do not request your card details.",
       ),
     ],
     [
@@ -100,7 +100,7 @@ function info() {
     ],
   ];
   return `<section id="design" class="split"><div class="macro"></div><article><small>Design</small><h2>${t("Un contur de scut.", "A shield silhouette.")}</h2><p>${t("Două colțuri tăiate definesc profilul SHIELD. Pe suprafața fațetată, fiecare plan prinde lumina dintr-un alt unghi.", "Two clipped corners define the SHIELD profile. Each facet catches the light at a different angle.")}</p><a class="line" href="${url("bespoke")}">SHIELD BESPOKE ${arrow}</a></article></section>
- <section id="delivery" class="split"><article><small>${t("Livrare în România", "Delivery in Romania")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la easybox-ul ales și plătești cu cardul la ridicare.", "Collect your order at your chosen easybox and pay by card on pickup.")}</p></article>
+ <section id="delivery" class="split"><article><small>${t("Livrare în România și Europa", "Delivery in Romania and Europe")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la punctul Packeta ales, în țările disponibile în rețea.", "Collect your parcel at your chosen Packeta pickup point in supported countries.")}</p></article>
  <div id="faq">${qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
 }
 function product(i) {
@@ -150,50 +150,58 @@ function render() {
     $("#" + page).scrollIntoView();
   else window.scrollTo(0, 0);
 }
-// A fresh sandbox for every selection; no contact or payment details are sent to the SDK.
-let lockerCleanup = null;
+// The official Packeta SDK mounts its own cross-origin iframe on demand.
+let lockerCleanup = null, packetaSdk = null;
 function closeLockerPicker() { if (lockerCleanup) lockerCleanup(); }
-function normalizeLocker(msg) {
-  if (!msg || msg.oohType !== 0 || !Number.isSafeInteger(msg.lockerId) || msg.lockerId <= 0) return null;
-  for (const [k, max] of [["name",160],["county",160],["city",160],["address",240]]) {
-    if (typeof msg[k] !== "string" || msg[k].trim().length < 2 || msg[k].length > max || msg[k].includes("\0")) return null;
-  }
-  return {id:msg.lockerId,name:msg.name.trim(),county:msg.county.trim(),city:msg.city.trim(),address:msg.address.trim()};
+function normalizeLocker(p) {
+  const clean = (v, max) => typeof v === "string" && v.trim() && v.length <= max && !v.includes("\0") ? v.trim() : "";
+  if (!p || p.error) return null;
+  const external = p.pickupPointType === "external" || !!p.carrierId;
+  const id = clean(external ? p.carrierPickupPointId : p.id, 100);
+  const carrierId = external ? clean(p.carrierId, 100) : "";
+  const name = clean(p.name, 160), city = clean(p.city, 160), country = clean(p.country, 2).toLowerCase();
+  const address = [clean(p.street,160), city, clean(p.zip,32)].filter(Boolean).join(", ");
+  if (!id || (external && !carrierId) || !name || !city || !/^[a-z]{2}$/.test(country) || address.length > 240) return null;
+  return {id,carrierId,name,city,country,address};
+}
+function loadPacketa() {
+  if (!packetaSdk) packetaSdk = new Promise((resolve,reject) => {
+    const script = document.createElement("script");
+    script.src = "https://widget.packeta.com/v6/www/js/library.js";
+    script.onload = () => window.Packeta?.Widget ? resolve(window.Packeta.Widget) : reject(Error("SDK"));
+    script.onerror = () => { script.remove(); reject(Error("SDK")); };
+    document.head.append(script);
+  }).catch(err => { packetaSdk = null; throw err; });
+  return packetaSdk;
 }
 function openLockerPicker(config, form, selected, failed) {
   closeLockerPicker();
-  const channel = crypto.randomUUID();
   const panel = document.createElement("div");
   panel.className = "locker-overlay";
   const close = document.createElement("button");
   close.type = "button"; close.className = "locker-close";
   close.textContent = t("Înapoi la comandă ×", "Back to checkout ×");
-  const frame = document.createElement("iframe");
-  frame.title = t("Harta easybox SAMEDAY", "SAMEDAY easybox map");
-  frame.setAttribute("sandbox", "allow-scripts allow-forms");
-  frame.referrerPolicy = "no-referrer";
-  frame.src = "/locker-picker.html#" + channel;
-  panel.append(close,frame);
-  const timer = setTimeout(() => { closeLockerPicker(); failed(); }, 18000);
-  let ready = false;
-  function receive(event) {
-    if (event.source !== frame.contentWindow || event.origin !== "null" || event.data?.channel !== channel) return;
-    switch(event.data.type) {
-      case "ready":
-        if (ready) return;
-        ready = true;
-        frame.contentWindow.postMessage({channel,type:"init",config,lang:t("ro","en"),city:form.elements.city.value.trim(),county:form.elements.county.value.trim()},"*");
-        break;
-      case "opened": clearTimeout(timer); break;
-      case "error": closeLockerPicker(); failed(); break;
-      case "closed": closeLockerPicker(); break;
-      case "selected": { const locker = normalizeLocker(event.data.result); closeLockerPicker(); if (locker) selected(locker); else failed(); break; }
-    }
-  }
-  lockerCleanup = () => { clearTimeout(timer); window.removeEventListener("message",receive); panel.remove(); lockerCleanup=null; if (form.isConnected) form.querySelector("#lockerPicker").focus(); };
-  window.addEventListener("message",receive);
-  close.onclick=closeLockerPicker;
-  modal.append(panel); close.focus();
+  const host = document.createElement("div");
+  host.className = "packeta-host";
+  panel.append(close,host); modal.append(panel); close.focus();
+  let active = true;
+  const timer = setTimeout(() => { if (active) { closeLockerPicker(); failed(); } },18000);
+  lockerCleanup = () => {
+    active = false; clearTimeout(timer); lockerCleanup = null;
+    panel.remove();
+    try { window.Packeta?.Widget?.close(); } catch {}
+    if (form.isConnected) form.querySelector("#lockerPicker").focus();
+  };
+  close.onclick = closeLockerPicker;
+  loadPacketa().then(widget => {
+    if (!active) return;
+    widget.pick(config.apiKey, point => {
+      if (!active) return;
+      closeLockerPicker();
+      if (point) { const result = normalizeLocker(point); if (result) selected(result); else failed(); }
+    }, {language:t("ro","en"), country:config.countries, webUrl:location.origin}, host);
+    clearTimeout(timer);
+  }).catch(() => { if (active) { closeLockerPicker(); failed(); } });
 }
 function show(title, body) {
   closeLockerPicker();
@@ -245,30 +253,11 @@ function checkout(quote) {
  <form method="dialog">
  ${field("customer", t("Nume complet", "Full name"), "text", "name")}
  ${field("email", "Email", "email", "email", 'pattern=".+@.+[.].+"')}
- ${field("phone", t("Telefon mobil din România", "Romanian mobile"), "tel", "tel", 'placeholder="07xx xxx xxx" pattern="(0|[+]40)[67][0-9 ]{8,14}"')}
+ ${field("phone", t("Telefon mobil (cu prefix internațional)", "Mobile phone (with country code)"), "tel", "tel", 'placeholder="+40 7xx xxx xxx"')}
  ${
    quote
      ? `<label>${t("Detalii despre personalizare", "Customisation details")}<textarea name="details" required minlength="5" maxlength="1000"></textarea></label>`
-     : `<section class="locker-choice" aria-label="${t("Livrare la easybox", "Easybox delivery")}"><h3>${t("Alege easybox", "Choose an easybox")}</h3><button class="locker-map" type="button" id="lockerPicker" hidden>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Poți consulta harta oficială SAMEDAY.", "You can browse the official SAMEDAY map.")}</p><a class="locker-link" href="https://sameday.ro/easybox-/" target="_blank" rel="noopener noreferrer">${t("Harta oficială easybox ↗", "Official easybox map ↗")}</a></section>` + field(
-         "county",
-         t("Județ / București", "County / Bucharest"),
-         "text",
-         "address-level1",
-       ) +
-       field(
-         "city",
-         t("Localitate", "Town or city"),
-         "text",
-         "address-level2",
-       ) +
-       field(
-         "locker",
-         t(
-           "Denumirea sau adresa exactă a easybox-ului",
-           "Exact easybox name or address",
-         ),
-       ) +
-       `<p>${shipping()} · ${payment()}<br>${t("Plătești cu cardul la ridicare.", "Pay by card on collection.")}</p><h3>Total &nbsp; ${money(total())}</h3>`
+     : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
  <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
@@ -278,22 +267,16 @@ function checkout(quote) {
   if (!quote) {
     const picker = form.querySelector("#lockerPicker");
     const status = form.querySelector("#lockerStatus");
-    for (const name of ["county", "city", "locker"]) form.elements[name].addEventListener("input", () => {
-      if (selectedLocker) { selectedLocker = null; status.textContent = t("Locație modificată manual; verificăm înainte de expediere.", "Location edited manually; we will verify before dispatch."); }
-    });
     fetch("/api/locker-config", {cache:"no-store"}).then(r => r.json()).then(config => {
       if (!form.isConnected) return;
-      if (!config.enabled) { status.textContent = t("Consultă harta oficială SAMEDAY și completează câmpurile.", "Use the official SAMEDAY map and fill in the fields."); return; }
-      picker.hidden = false;
-      status.textContent = t("Selectează un locker sau completează manual.", "Select a locker or enter it manually.");
-      picker.onclick = () => openLockerPicker(config, form, (locker) => {
+      if (!config.enabled) throw Error();
+      picker.disabled = false;
+      status.textContent = t("Alege un locker sau un punct de ridicare din țările disponibile.", "Choose a locker or pickup point in an available country.");
+      picker.onclick = () => openLockerPicker(config, form, locker => {
         selectedLocker = locker;
-        form.elements.county.value = locker.county;
-        form.elements.city.value = locker.city;
-        form.elements.locker.value = locker.name;
-        status.textContent = locker.name + " · " + locker.address + " · ID " + locker.id;
-      }, () => { status.textContent = t("Harta nu a putut fi deschisă. Folosește harta oficială sau încearcă din nou.", "The map could not be opened. Use the official map or try again."); });
-    }).catch(() => { if (form.isConnected) status.textContent = t("Harta integrată este indisponibilă. Folosește harta oficială.", "Integrated map unavailable. Use the official map."); });
+        status.textContent = locker.name + " · " + locker.address + " · " + locker.country.toUpperCase() + " · ID " + locker.id;
+      }, () => { status.textContent = selectedLocker ? selectedLocker.name + " · " + selectedLocker.address : t("Harta nu a putut fi deschisă. Încearcă din nou.", "The map could not be opened. Try again."); });
+    }).catch(() => { if (form.isConnected) status.textContent = t("Harta Packeta este momentan indisponibilă.", "The Packeta map is temporarily unavailable."); });
   }
   const id = crypto.randomUUID();
   form.onsubmit = async (e) => {
@@ -302,7 +285,7 @@ function checkout(quote) {
     const data = Object.fromEntries(new FormData(form));
     const error = $("[role=alert]");
     if (
-      !/^(0|[+]40)[67]\d{8}$/.test(data.phone.replaceAll(" ", "")) ||
+      !/^\+[1-9]\d{6,14}$/.test(data.phone.replace(/[ ()-]/g, "").replace(/^0(?=[67]\d{8}$)/, "+40")) ||
       Object.values(data).some((v) => v.trim().length < 2) ||
       (quote && data.details.trim().length < 5)
     ) {
@@ -310,6 +293,10 @@ function checkout(quote) {
         "Verifică numărul de telefon și câmpurile completate.",
         "Check your phone number and other fields.",
       );
+      return;
+    }
+    if (!quote && !selectedLocker) {
+      error.textContent = t("Alege un punct de ridicare de pe hartă.", "Select a pickup point from the map.");
       return;
     }
     if (!live) {
@@ -336,7 +323,7 @@ function checkout(quote) {
           lang: t("ro", "en"),
           items: quote ? null : bag,
           ...data,
-          ...(selectedLocker ? { lockerId: selectedLocker.id, lockerAddress: selectedLocker.address } : {}),
+          ...(selectedLocker ? { pickup: selectedLocker } : {}),
         }),
         signal: AbortSignal.timeout(15000),
       });

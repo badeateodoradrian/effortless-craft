@@ -11,10 +11,10 @@ Cu Node.js 24, din directorul proiectului, rulează `node test.mjs` pentru verif
 1. Conectează depozitul GitHub badeateodoradrian/effortless-craft, ramura main. Fișierul wrangler.toml este la rădăcină. Nu încărca date de clienți sau credențiale.
 2. În Cloudflare Workers conectează proiectul GitHub, fără pas de build, cu comanda de deploy `npx wrangler@4 deploy`. Alternativ, din terminal autentificat cu `npx wrangler@4 login`, rulează direct aceeași comandă de deploy. Verifică versiunea demonstrativă pe workers.dev. Domeniul personalizat poate fi adăugat ulterior.
 3. Pentru stocarea comenzilor folosește `npx wrangler@4 d1 create shield-orders`. Decomentează secțiunea d1_databases din wrangler.toml și înlocuiește identificatorul cu cel primit. Rulează `npx wrangler@4 d1 execute shield-orders --remote --file=schema.sql`. Păstrează ORDERS_ENABLED pe false până la finalizarea pregătirilor.
-4. Configurează limite pentru POST /api/orders în Cloudflare și testează cu date fictive într-un mediu de test cu D1 separat. Verifică ofertele și comenzile în consola privată D1, tabelul orders. Validează prețurile, livrarea, stocurile, documentele comerciale și de confidențialitate, accesul operatorilor și perioada de păstrare a datelor. Confirmă că serviciul easybox cu ramburs este activ la curier. După aceste verificări setează ORDERS_ENABLED la "true" și republică.
+4. Configurează limite pentru POST /api/orders în Cloudflare și testează cu date fictive într-un mediu de test cu D1 separat. Verifică ofertele și comenzile în consola privată D1, tabelul orders. Validează prețurile, livrarea, stocurile, documentele comerciale și de confidențialitate, accesul operatorilor și perioada de păstrare a datelor. Confirmă că serviciul Packeta cu ramburs este activ la curier. După aceste verificări setează ORDERS_ENABLED la "true" și republică.
 5. Prețurile apar în public/app.js și worker.mjs. Serverul recalculează totalul. La modificări actualizează și testele. Maximum 10 bucăți per model în această versiune.
 
-Nu există panou public de administrare. Verifică solicitările noi în D1 prin SELECT * FROM orders WHERE status='new' ORDER BY created_at DESC. Punctul easybox este introdus manual. Verificarea locației, confirmarea către client și generarea AWB se fac manual. Nu sunt incluse notificări automate, integrare cu stocuri sau API Sameday. O comandă se consideră înregistrată doar după răspunsul pozitiv al serverului. Nu există plăți online pe site.
+Panoul privat /admin/ afișează comenzile. Punctul se alege din widgetul Packeta și se validează server-side la înregistrare. Expedierea și AWB-ul sunt exclusiv manuale. Nu există plăți online pe site.
 
 Documentație
 - https://developers.cloudflare.com/workers/wrangler/configuration/
@@ -27,12 +27,5 @@ Adresa /admin. Setează în Cloudflare Worker Settings → Variables and Secrets
 
 Comenzi reale: ORDERS_ENABLED=false. D1 shield-orders-eu este dedicată magazinului. Pentru testare rulează node test.mjs și node admin-test.mjs.
 
-### SAMEDAY
-
-În modul manual, copiază datele comenzii către easyway, generează AWB manual și înscrie referința în panou. Nu este transmisă automat nicio informație către SAMEDAY. Pentru integrarea API, confirmă accesul contractual, utilizatorul/parola API, serviciul easybox, identificatorii lockerelor, punctul de ridicare, coletul și rambursul. Folosește mediul de test și SDK-ul oficial https://github.com/sameday-courier/php-sdk și referința https://github.com/sameday-courier/php-sdk/blob/master/docs/reference.md. Ulterior, autentificarea și apelurile se fac exclusiv server-side cu secrete Cloudflare și lista de servicii confirmate; crearea AWB trebuie să fie explicită și idempotentă. Până la validare nu există apeluri curier în cod.
-
-### Harta SAMEDAY Locker Plugin
-
-Documentație: https://cdn.sameday.ro/locker-plugin/techdoc.html. Configurează în Cloudflare runtime variabilele `SAMEDAY_LOCKER_CLIENT_ID` și `SAMEDAY_LOCKER_API_USERNAME` cu valorile furnizate de SAMEDAY pentru domeniul de producție. Aceste două valori sunt parametri publici ai SDK-ului, nu parola contului ori date de autentificare API. Nu introduce parola SAMEDAY aici. Fără ambele valori, este disponibilă harta oficială externă și completarea manuală.
-
-Selectorul folosește un iframe sandbox separat, care nu primește datele de contact ale clientului. ID-ul numeric, numele, orașul, județul și adresa sunt preluate din callback și stocate în JSON-ul comenzii; datele introduse sau modificate manual nu primesc ID automat. Se validează forma datelor, nu existența lockerului în rețeaua SAMEDAY; verificarea efectivă trebuie efectuată înainte de expediere. Înainte de activarea comenzilor verifică SDK-ul cu credențialele reale pe domeniul autorizat, inclusiv comportamentul iframe-ului în Safari/iOS, și actualizează informarea privind confidențialitatea (SDK terț la cerere). ORDERS_ENABLED rămâne false.
+### Packeta Widget v6
+Documentație: https://docs.packeta.com/docs/pudo-delivery/widget. PACKETA_WIDGET_KEY este cheia publică destinată widgetului; parola API nu este folosită. Widgetul afișează punctele interne și ale partenerilor permise în cont, în România și Europa. Înainte de activarea comenzilor verifică țările, rambursul, livrarea gratuită și condițiile contractuale. Selectorul transmite către Packeta doar configurația hărții; la înregistrare serverul validează ID-ul punctului și rambursul, fără date de contact. Panoul admin afișează datele pentru copiere manuală în contul Packeta. ORDERS_ENABLED rămâne false.

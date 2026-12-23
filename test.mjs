@@ -6,6 +6,8 @@ const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("schema.sql", "utf8"));
 const env = {
   ORDERS_ENABLED: "true",
+  PACKETA_WIDGET_KEY: "0123456789abcdef",
+  PACKETA_FETCH: async (_url, req) => {const {point} = JSON.parse(req.body); return Response.json({isValid:true,point:{name:"Locker 1",carrierId:point.carrierId,address:{street:"Test street",city:"Cluj-Napoca",zip:"400000",country:point.carrierId ? "pl" : "ro"}}});},
   DB: {
     prepare(sql) {
       const stmt = db.prepare(sql);
@@ -27,9 +29,7 @@ const order = {
   customer: "Test O'Neil",
   email: "test@example.com",
   phone: "0722 000 000",
-  county: "Cluj",
-  city: "Cluj-Napoca",
-  locker: "Locker 1",
+  pickup: {id:"12345",carrierId:"",name:"Locker 1",city:"Cluj-Napoca",country:"ro",address:"Test street, Cluj-Napoca"},
   items: [1, 1, 1, 1],
   total: 1,
 };
@@ -47,7 +47,7 @@ async function check(patch, status, source = origin) {
 }
 assert.equal((await check({}, 201)).total, 566);
 await check({}, 201);
-await check({ city: "Other" }, 409);
+await check({ items: [2,1,1,1] }, 409);
 await check({}, 403, "https://other.example");
 for (const items of [
   [0, 0, 0, 0],
@@ -64,9 +64,7 @@ for (const key of [
   "email",
   "id",
   "customer",
-  "locker",
-  "city",
-  "county",
+  "pickup",
   "lang",
 ])
   await check({ [key]: " " }, 400);
@@ -81,18 +79,16 @@ await check(
   201,
 );
 const lockerOrderId = crypto.randomUUID();
-await check({ id: lockerOrderId, lockerId: 12345, lockerAddress: "Test address" }, 201);
-const savedLocker = JSON.parse(db.prepare("SELECT details FROM orders WHERE id=?").get(lockerOrderId).details);
-assert.equal(savedLocker.lockerId, 12345);
-assert.equal(savedLocker.lockerAddress, "Test address");
-assert.equal(savedLocker.lockerVerified, false);
-for (const lockerId of [0, -1, 1.1, "123", null, Number.MAX_SAFE_INTEGER+1]) await check({id:crypto.randomUUID(), lockerId, lockerAddress:"Test address"},400);
-await check({id:crypto.randomUUID(), lockerId: 123},400);
-await check({id:crypto.randomUUID(), lockerAddress: "Test address"},400);
-assert.deepEqual(await (await worker.fetch(new Request(origin+"/api/locker-config"), env)).json(), {enabled:false});
-env.SAMEDAY_LOCKER_CLIENT_ID="test-client"; env.SAMEDAY_LOCKER_API_USERNAME="test-username";
-assert.deepEqual(await (await worker.fetch(new Request(origin+"/api/locker-config"), env)).json(), {enabled:true, clientId:"test-client",apiUsername:"test-username"});
-assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 3);
-env.ORDERS_ENABLED = "false";
-await check({}, 503);
+await check({id:lockerOrderId, phone:"+48600111222",pickup:{...order.pickup,id:"ABC123",carrierId:"3060",country:"pl"}},201);
+const savedLocker=JSON.parse(db.prepare("SELECT details FROM orders WHERE id=?").get(lockerOrderId).details);
+assert.equal(savedLocker.lockerId,"ABC123");
+assert.equal(savedLocker.carrierId,"3060");
+assert.equal(savedLocker.country,"pl");
+assert.equal(savedLocker.lockerVerified,true);
+for (const pickup of [null, {...order.pickup,id:""}, {...order.pickup,country:"us"}, {...order.pickup,carrierId:123}]) await check({id:crypto.randomUUID(),pickup},400);
+assert.equal((await (await worker.fetch(new Request(origin+"/api/locker-config"),env)).json()).enabled,true);
+assert.deepEqual(await (await worker.fetch(new Request(origin+"/api/locker-config"),{})).json(),{enabled:false});
+assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders").get().n,3);
+env.ORDERS_ENABLED="false";
+await check({},503);
 console.log("Order and quote tests passed");

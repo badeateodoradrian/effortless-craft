@@ -109,11 +109,14 @@ function dispatchText(o) {
     o.customer,
     o.phone,
     o.email,
+    d.country?.toUpperCase(),
     d.county,
     d.city,
     d.locker,
     d.lockerAddress,
-    d.lockerId ? "ID easybox: " + d.lockerId + " (de verificat la SAMEDAY)" : "Easybox introdus manual · verifică înainte de expediere",
+    d.lockerId ? "ID punct: " + d.lockerId : "Punct introdus manual",
+    d.carrierId ? "ID transportator: " + d.carrierId : "",
+    d.lockerSource === "packeta" ? "Packeta · " + (d.lockerVerified ? "validat la comandă" : "verifică înainte de expediere") : "Locație istorică · verifică înainte de expediere",
     "Ramburs: " + money(o.total_ron),
     ...(d.items || []).map((x) => `SHIELD ${x.model} × ${x.quantity}`),
   ]
@@ -129,7 +132,7 @@ function orders() {
       ? rows
           .map((o) => {
             const d = details(o);
-            return `<article><div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? d.message : dispatchText(o))}</p><form data-id="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele easybox</button>' : ""}</div><p role="status"></p></form></article>`;
+            return `<article><div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? d.message : dispatchText(o))}</p><form data-id="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele Packeta</button>' : ""}</div><p role="status"></p></form></article>`;
           })
           .join("")
       : "<article><h3>Nicio solicitare găsită</h3><p>Nu există solicitări înregistrate.</p></article>"
@@ -142,11 +145,11 @@ function customers() {
   return `<h2>Clienți</h2><div class="list">${data.customers.length ? data.customers.map((c) => `<article><h3>${esc(c.customer)}</h3><p>${esc(c.email)} · ${esc(c.phone)}</p><span class="label">${esc(c.requests)} solicitări</span></article>`).join("") : "<article>Nu există clienți înregistrați.</article>"}</div>`;
 }
 function shipping() {
-  return `<h2>Expedieri SAMEDAY</h2><article><span class="label">Easyway manual</span><h3>Pregătește coletul</h3><p>Dintr-o comandă copiază datele destinatarului, lockerul și rambursul. Folosește contul tău SAMEDAY pentru expediere, apoi salvează AWB-ul în comandă.</p><a href="https://sameday.ro/easyway/" target="_blank" rel="noopener noreferrer">Deschide SAMEDAY easyway</a><hr><h3>API comercial · inactiv</h3><p>Accesul API, serviciul easybox, punctul de expediere și codurile serviciilor trebuie confirmate de SAMEDAY. Nicio cerere API sau generare AWB nu este executată.</p><a href="https://eawb.sameday.ro/" target="_blank" rel="noopener noreferrer">Portal eAWB</a></article>`;
+  return `<h2>Expedieri Packeta</h2><article><span class="label">Expediere manuală</span><h3>Pregătește coletul</h3><p>Copiază datele comenzii, ID-ul punctului, transportatorul și rambursul. Creează expedierea manual în contul Packeta, apoi salvează AWB-ul în comandă.</p><a href="https://client.packeta.com/" target="_blank" rel="noopener noreferrer">Deschide contul Packeta</a><p>Nu se generează AWB automat și nu se transmite nicio cerere de expediere.</p></article>`;
 }
 function render() {
   const s = data.stats;
-  root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Preluare comenzi indisponibilă"} · SAMEDAY manual</div><div class="cards">${[
+  root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Preluare comenzi indisponibilă"} · Packeta manual</div><div class="cards">${[
     ["Solicitări", s.count],
     ["Noi", s.fresh || 0],
     ["Valoare comenzi", money(s.total)],

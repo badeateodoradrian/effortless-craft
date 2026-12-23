@@ -1,4 +1,5 @@
 import { admin } from "./admin.mjs";
+const countries = "ro,at,be,bg,hr,cy,cz,dk,ee,fi,fr,de,gr,hu,ie,it,lv,lt,lu,mt,nl,pl,pt,sk,si,es,se,gb,ch,no,is,li,al,ba,md,me,mk,rs,ua";
 const prices = [69, 99, 149, 249];
 const names = ["AIR", "CORE", "PRO", "SIGNATURE"];
 const reply = (data, status = 200) =>
@@ -26,8 +27,8 @@ function parse(body) {
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)
   )
     return;
-  const phone = body.phone.replaceAll(" ", "").replace(/^0/, "+40");
-  if (!/^\+40[67]\d{8}$/.test(phone)) return;
+  const phone = body.phone.replace(/[ ()-]/g, "").replace(/^0(?=[67]\d{8}$)/, "+40");
+  if (!/^\+[1-9]\d{6,14}$/.test(phone)) return;
   const quote = body.items === null;
   let details,
     total = null;
@@ -35,24 +36,17 @@ function parse(body) {
     if (!valid(body.details, 5, 1000)) return;
     details = { model: "BESPOKE", message: body.details.trim() };
   } else {
-    const { county, city, locker, items, lockerId, lockerAddress } = body;
-    if (lockerId !== undefined && (!Number.isSafeInteger(lockerId) || lockerId <= 0 || !valid(lockerAddress, 2, 240))) return;
-    if (lockerId === undefined && lockerAddress !== undefined) return;
-    if (
-      ![county, city, locker].every((v) => valid(v)) ||
-      !Array.isArray(items) ||
-      items.length !== 4 ||
-      !items.every((n) => Number.isInteger(n) && n >= 0 && n <= 10) ||
-      !items.some(Boolean)
-    )
-      return;
-    total = items.reduce((sum, n, i) => sum + n * prices[i], 0);
+    const { pickup: p, items } = body;
+    if (!p || !valid(p.id,1,100) || typeof p.carrierId !== "string" || p.carrierId.length > 100 ||
+      !valid(p.name) || !valid(p.city) || !valid(p.address,2,240) ||
+      !countries.split(",").includes(p.country) ||
+      !Array.isArray(items) || items.length !== 4 ||
+      !items.every(n => Number.isInteger(n) && n >= 0 && n <= 10) || !items.some(Boolean)) return;
+    total = items.reduce((sum,n,i) => sum + n * prices[i],0);
     details = {
-      county,
-      city,
-      locker,
-      ...(lockerId !== undefined ? { lockerId, lockerAddress: lockerAddress.trim(), lockerSource: "sameday-plugin", lockerVerified: false } : { lockerSource: "manual", lockerVerified: false }),
-      shipping: "easybox",
+      country:p.country, city:p.city, locker:p.name, lockerId:p.id, lockerAddress:p.address,
+      carrierId:p.carrierId, lockerSource:"packeta", lockerVerified:false,
+      shipping:"packeta",
       payment: "COD",
       items: items.flatMap((n, i) =>
         n ? [{ model: names[i], quantity: n, price: prices[i] }] : [],
@@ -78,16 +72,8 @@ export default {
     const live = !!env.DB && env.ORDERS_ENABLED === "true";
     if (url.pathname === "/api/status") return reply({ live });
     if (url.pathname === "/api/locker-config") {
-      const clientId = env.SAMEDAY_LOCKER_CLIENT_ID;
-      const apiUsername = env.SAMEDAY_LOCKER_API_USERNAME;
-      return reply(valid(clientId, 2, 160) && valid(apiUsername, 2, 160) ? { enabled: true, clientId, apiUsername } : { enabled: false });
-    }
-    if (url.pathname === "/locker-picker.html") {
-      const asset = await env.ASSETS.fetch(request);
-      const h = new Headers(asset.headers);
-      h.set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://cdn.sameday.ro; style-src 'unsafe-inline'; frame-src https://cdn.sameday.ro; connect-src https://cdn.sameday.ro; img-src https://cdn.sameday.ro data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'");
-      h.set("Cache-Control", "no-store");
-      return new Response(asset.body,{status:asset.status,headers:h});
+      const apiKey = env.PACKETA_WIDGET_KEY;
+      return reply(valid(apiKey,16,16) ? { enabled:true, apiKey, countries } : { enabled:false });
     }
     if (url.pathname !== "/api/orders") return env.ASSETS.fetch(request);
     if (!live) return reply({ error: "closed" }, 503);
@@ -120,6 +106,25 @@ export default {
       return invalid();
     }
     if (!values) return invalid();
+    if (values[1] === "order") {
+      const d = JSON.parse(values[6]);
+      try {
+        const response = await (env.PACKETA_FETCH || fetch)("https://widget.packeta.com/v6/pps/api/widget/v1/validate", {
+          method:"POST", headers:{"Content-Type":"application/json","X-Language":values[2]},
+          body:JSON.stringify({apiKey:env.PACKETA_WIDGET_KEY, options:{country:countries,cashOnDelivery:true},
+            point:d.carrierId ? {carrierId:d.carrierId,carrierPickupPointId:d.lockerId} : {id:d.lockerId}}),
+          signal:AbortSignal.timeout(8000)
+        });
+        if (!response.ok) return reply({error:"pickup_unavailable"},503);
+        const result = await response.json(), point = result.point, address = point?.address;
+        if (result.isValid !== true || !address || address.country !== d.country ||
+          !valid(point.name) || !valid(address.city) ||
+          (d.carrierId && String(point.carrierId) !== d.carrierId)) return invalid();
+        const full = [address.street,address.city,address.zip].filter(Boolean).join(", ");
+        if (!valid(full,2,240)) return invalid();
+        values[6] = JSON.stringify({...d,locker:point.name,city:address.city,lockerAddress:full,lockerVerified:true});
+      } catch { return reply({error:"pickup_unavailable"},503); }
+    }
     try {
       const result = await env.DB.prepare(
         "INSERT INTO orders (id,kind,lang,customer,email,phone,details,total_ron) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",

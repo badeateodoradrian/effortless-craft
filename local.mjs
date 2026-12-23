@@ -7,9 +7,7 @@ const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("schema.sql", "utf8"));
 const env = {
   ORDERS_ENABLED: process.env.DEMO_ONLY === "1" ? "false" : "true",
-  SAMEDAY_LOCKER_CLIENT_ID: process.env.TEST_LOCKER_CLIENT_ID,
-  SAMEDAY_LOCKER_API_USERNAME: process.env.TEST_LOCKER_USERNAME,
-  ASSETS: { fetch: async () => new Response(readFileSync("public/locker-picker.html"), {headers:{"Content-Type":"text/html; charset=utf-8"}}) },
+  PACKETA_WIDGET_KEY: process.env.TEST_PACKETA_KEY,
   DB: {
     prepare(sql) {
       const stmt = db.prepare(sql);
@@ -34,7 +32,6 @@ const files = {
   "/brand/icon-32.png": "image/png",
   "/brand/icon-64.png": "image/png",
   "/brand/icon-180.png": "image/png",
-  "/locker-picker.js": "text/javascript",
   "/models.webp": "image/webp",
   "/pro.webp": "image/webp",
 };
@@ -56,7 +53,7 @@ http
       );
       return;
     }
-    if (!["/api/orders", "/api/status", "/api/locker-config", "/locker-picker.html"].includes(req.url)) {
+    if (!["/api/orders", "/api/status", "/api/locker-config"].includes(req.url)) {
       res.writeHead(404).end();
       return;
     }
