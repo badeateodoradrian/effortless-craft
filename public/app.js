@@ -56,8 +56,7 @@ const nav = () =>
     .map(([key, title]) => `<a href="${url(key)}">${title}</a>`)
     .join("");
 function header(page) {
-  const mark = ids.includes(page) ? brand() :
-    `<a class="brand monogram" href="${url()}" aria-label="Effortless Craft"><img src="/brand/signature-white.webp" width="480" height="330" alt=""></a>`;
+  const mark = brand();
   return `<header>${mark}<nav>${nav()}</nav><div class="tools"><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="#/${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
  <button data-action="bag" aria-label="${t("Coș", "Bag")}">${icon("M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4")}<span id="count">${amount()}</span></button>
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
