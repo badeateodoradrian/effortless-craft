@@ -707,3 +707,4 @@ header{height:184px}header .brand-logo{width:250px}footer{min-height:184px;heigh
 .store-legal a:hover,.store-legal a:focus-visible,.checkout-legal a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
 .checkout-legal{font-size:12px;color:#ccc}.checkout-legal a{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:650px){.store-legal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;justify-content:start;padding-block:20px}.store-legal a{min-height:44px}}
+.product .product-legal {font-size:13px;margin:12px 0;color:#ccc}.product-legal a{text-decoration:underline;text-underline-offset:3px}
