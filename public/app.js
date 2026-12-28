@@ -1,30 +1,27 @@
+import {modelIds as ids,modelPrices as prices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey} from "./configuration.mjs";
+import {variantPhotos} from "./variants/photos.mjs";
 "use strict";
 const $ = (s) => document.querySelector(s);
 const modal = $("dialog");
-const ids = ["air", "core", "pro", "signature", "bespoke"];
-const prices = [69, 99, 149, 249, null];
 const cycle = [2, 0, 1, 3, 4];
 let slide = 0,
   en = false,
   live = false,
   busy = false;
-let bag = [0, 0, 0, 0];
+let bag = [];
+const configurations = ids.map((_,i)=>defaults(i));
 try {
-  const saved = JSON.parse(sessionStorage.getItem("shield"));
-  if (
-    Array.isArray(saved) &&
-    saved.length === 4 &&
-    saved.every((q) => Number.isInteger(q) && q >= 0 && q <= 10)
-  )
-    bag = saved;
+  const saved = JSON.parse(sessionStorage.getItem("shield-configured"));
+  bag = normalizeBag(saved) || [];
 } catch {}
+const esc = v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t = (ro, eng) => (en ? eng : ro);
 const money = (x) =>
   x === null ? t("Cere ofertă", "Get a quote") : x + t(" lei", " RON");
 const nameOf = (i) => "SHIELD " + ids[i].toUpperCase();
 const url = (page = "") => "#/" + t("ro", "en") + "/" + page;
-const total = () => bag.reduce((sum, n, i) => sum + n * prices[i], 0);
-const amount = () => bag.reduce((a, b) => a + b, 0);
+const total = () => bag.reduce((sum,l) => sum+l.quantity*prices[ids.indexOf(l.model)],0);
+const amount = () => bag.reduce((sum,l)=>sum+l.quantity,0);
 const icon = (path) =>
   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 const arrow = icon("M4 12h16m-6-6 6 6-6 6");
@@ -106,29 +103,92 @@ function info() {
  <section id="delivery" class="split"><article><small>${t("Livrare în România și Europa", "Delivery in Romania and Europe")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la punctul Packeta ales, în țările disponibile în rețea.", "Collect your parcel at your chosen Packeta pickup point in supported countries.")}</p></article>
  <div id="faq">${qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
 }
-function product(i) {
-  const desc = [
-    t("Fațete în tonuri de argintiu deschis.", "Facets in light silver tones."),
-    t(
-      "Un desen fin, în nuanțe de grafit.",
-      "A fine pattern in graphite tones.",
-    ),
-    t(
-      "Negru mat, cu fațete geometrice în relief.",
-      "Matte black with raised geometric facets.",
-    ),
-    t(
-      "Linii de nivel care urmăresc fațetele portofelului.",
-      "Contour lines follow the facets of the wallet.",
-    ),
-    t(
-      "Spune-ne ce culoare, textură și detalii îți dorești. Îți pregătim o ofertă personalizată.",
-      "Tell us your preferred colour, texture and details for a custom quote.",
-    ),
-  ];
-  return `<section class="split product">${photo(i)}<article><a class="back" href="${url("collection")}">← ${t("Colecție", "Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1><p>${desc[i]}</p><p class="note">${concept()}</p><p class="product-legal"><a href="/legal.html${url("notice")}">${t("Garanție legală de conformitate","Statutory guarantee of conformity")}</a></p>
- ${i < 4 ? `<h3>${money(prices[i])}</h3><button class="cta" data-action="add" data-i="${i}">${t("Comandă", "Order now")}${arrow}</button>${benefits()}` : `<button class="cta" data-action="quote">${money(null)}${arrow}</button>`}</article></section>`;
+const thicknessLabel = value=>value==="SLIM"?t("SLIM · 1 mm","SLIM · 1 mm"):t("SOLID · 1,5 mm","SOLID · 1.5 mm");
+const technologyLabel = value=>value==="NFC"?"NFC Tag":value==="RFID"?"RFID Protection":"";
+function configurationSummary(config){
+  return [thicknessLabel(config.construction),config.finish,config.hardware,technologyLabel(config.technology),...(config.custom||[]).map(c=>c.option+" — "+c.detail)].filter(Boolean).join(" · ");
 }
+function optionGroup(key,title,values,selected,label=v=>v){
+  return `<fieldset class="config-group"><legend>${title}</legend><div class="config-options">${values.map(v=>`<label class="config-choice"><input type="radio" name="${key}" value="${v}" ${v===selected?"checked":""}><span>${key==="finish"||key==="hardware"?`<i class="swatch ${v.toLowerCase()}" aria-hidden="true"></i>`:""}${label(v)}</span></label>`).join("")}</div></fieldset>`;
+}
+const personalLabel = option=>({
+  COLOUR:t("Culoare","Colour"),PATTERN:t("Model decorativ","Pattern"),SIGNATURE:t("Semnătură","Signature"),
+  CONTRAST:t("Contrast interior/exterior","Inside/outside contrast"),EDGE:t("Culoarea marginilor","Edge colour"),RELIEF:t("Element în relief","Relief")
+}[option]);
+function customFields(config){
+  return `<fieldset class="config-group custom-group"><legend>${t("Personalizare","Personalisation")} <span id="custom-count">${config.custom.length}/2</span></legend>
+  <div class="config-options custom-options">${personalisations.map(option=>`<label class="config-choice"><input type="checkbox" name="custom-option" value="${option}" ${config.custom.some(c=>c.option===option)?"checked":config.custom.length>=2?"disabled":""}><span>${option}</span></label>`).join("")}</div>
+  <p class="config-hint">${t("Alege maximum două opțiuni incluse în preț. Descrie personalizarea dorită.","Choose up to two options included in the price. Describe your customisation.")}</p>
+  <div id="custom-details">${config.custom.map(c=>`<label class="custom-detail">${personalLabel(c.option)}<input data-custom-detail="${c.option}" type="text" maxlength="120" value="${esc(c.detail)}" placeholder="${t("Detalii","Details")}" required></label>`).join("")}</div></fieldset>`;
+}
+function previewMarkup(i,config){
+  const key=photoKey(ids[i],config);
+  const source=!config.custom.length && variantPhotos[key];
+  const label=t("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");
+  const spec=[i===4?null:thicknessLabel(config.construction),i===4?null:config.finish,config.hardware,technologyLabel(config.technology),...config.custom.map(v=>v.option)].filter(Boolean).join(" · ");
+  return `<div class="variant-stage ${source?"has-photo":""}">
+    ${source?`<img class="variant-image" src="${esc(source)}" alt="${esc(nameOf(i)+" · "+spec)}" width="900" height="900">`:""}
+    <div class="variant-illustration ${config.finish.toLowerCase()} ${config.hardware.toLowerCase()} ${config.construction.toLowerCase()}" role="img" aria-label="${esc(nameOf(i)+" · "+spec+" · "+label)}">
+      <div class="variant-shadow"></div><div class="wallet-side"></div><div class="wallet-face"><i class="wallet-snap top"></i><i class="wallet-snap bottom"></i></div>
+    </div>
+    <div class="variant-caption"><span>${source?t("Fotografie configurație","Configuration photo"):label}</span><strong>${esc(spec)}</strong></div>
+  </div>`;
+}
+function updatePreview(i){
+  const el=$("#variant-preview"); if(!el)return;
+  el.innerHTML=previewMarkup(i,configurations[i]);
+  const img=el.querySelector(".variant-image");
+  if(img) {const fallback=()=>{const stage=img.parentElement;if(!stage)return;stage.classList.remove("has-photo");stage.querySelector(".variant-caption span").textContent=t("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");};img.addEventListener("error",fallback,{once:true});if(img.complete&&!img.naturalWidth)fallback();}
+}
+function product(i) {
+  const config=configurations[i];
+  const standard=i<4;
+  return `<section class="split product configured-product">
+   <div class="product-gallery"><div id="variant-preview">${previewMarkup(i,config)}</div>
+     <details class="reference-photo"><summary>${t("Imagine de concept a modelului","Model concept image")}</summary>${photo(i)}<p class="note">${concept()}</p></details>
+   </div>
+   <article><a class="back" href="${url("collection")}">← ${t("Colecție","Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1>
+   ${standard?`<h3 class="configured-price">${money(prices[i])}</h3>`:`<p>${t("Personalizare integrală, realizată pe bază de ofertă individuală.","Fully personalised, made to an individual quote.")}</p>`}
+   <div class="configurator" data-model="${i}" aria-label="${t("Configurează portofelul","Configure your wallet")}">
+   ${standard?optionGroup("construction",t("Construcție","Construction"),constructionOptions(i),config.construction,thicknessLabel)+optionGroup("finish",t("Finisaj","Surface finish"),finishes,config.finish):""}
+   ${optionGroup("hardware",t("Finisaj capse","Hardware finish"),hardwareFinishes,config.hardware)}
+   ${techOptions(i).length?optionGroup("technology",t("Tehnologie · o singură opțiune","Technology · choose one"),techOptions(i),config.technology,technologyLabel):""}
+   ${i===3?customFields(config):""}
+   <p class="config-hint"><button type="button" class="view-preview" data-action="preview-scroll">${t("Vezi previzualizarea","View preview")} ↑</button></p>
+   <p class="config-error" id="config-error" role="alert"></p>
+   </div>
+   ${standard?`<button class="cta" data-action="add" data-i="${i}">${t("Comandă","Order now")}${arrow}</button>${benefits()}`:`<button class="cta" data-action="quote" data-i="4">${money(null)}${arrow}</button>`}
+   <p class="product-legal"><a href="/legal.html${url("notice")}">${t("Garanție legală de conformitate","Statutory guarantee of conformity")}</a></p>
+   </article></section>`;
+}
+function syncCustom(i,container){
+  const c=configurations[i];
+  const count=container.querySelector("#custom-count");
+  if(count)count.textContent=c.custom.length+"/2";
+  for(const input of container.querySelectorAll('input[name="custom-option"]')){
+    input.checked=c.custom.some(v=>v.option===input.value);
+    input.disabled=!input.checked&&c.custom.length===2;
+  }
+  const fields=container.querySelector("#custom-details");
+  if(fields)fields.innerHTML=c.custom.map(v=>`<label class="custom-detail">${personalLabel(v.option)}<input data-custom-detail="${v.option}" type="text" maxlength="120" value="${esc(v.detail)}" placeholder="${t("Detalii","Details")}" required></label>`).join("");
+}
+document.addEventListener("change",e=>{
+  const input=e.target,container=input.closest?.(".configurator");if(!container)return;
+  const i=Number(container.dataset.model),c=configurations[i];if(!c)return;
+  if(input.name==="custom-option"){
+    if(input.checked&&c.custom.length<2&&!c.custom.some(v=>v.option===input.value))c.custom.push({option:input.value,detail:""});
+    else if(!input.checked)c.custom=c.custom.filter(v=>v.option!==input.value);
+    syncCustom(i,container);
+  }else if(["construction","finish","hardware","technology"].includes(input.name))c[input.name]=input.value;
+  else return;
+  $("#config-error").textContent="";
+  updatePreview(i);
+});
+document.addEventListener("input",e=>{
+  const input=e.target,container=input.closest?.(".configurator"); if(!container||!input.dataset.customDetail)return;
+  const entry=configurations[Number(container.dataset.model)].custom.find(v=>v.option===input.dataset.customDetail);
+  if(entry){entry.detail=input.value;$("#config-error").textContent="";}
+});
 function legalLinks() {
   const links = [
     ["terms", t("Termeni și condiții", "Terms and conditions")],
@@ -164,6 +224,7 @@ function render() {
     '">↑ ' +
     t("Acasă", "Home") +
     "</a></footer>";
+  if(i>=0)updatePreview(i);
   if (["collection", "design", "delivery", "faq"].includes(page))
     $("#" + page).scrollIntoView();
   else window.scrollTo(0, 0);
@@ -230,7 +291,7 @@ function show(title, body) {
 function persist() {
   $("#count").textContent = amount();
   try {
-    sessionStorage.setItem("shield", JSON.stringify(bag));
+    sessionStorage.setItem("shield-configured", JSON.stringify(bag));
   } catch {}
 }
 function viewBag() {
@@ -240,11 +301,7 @@ function viewBag() {
     !amount()
       ? `<p>${t("Coșul este gol.", "Your bag is empty.")}</p>${more}`
       : bag
-          .map((n, i) =>
-            n
-              ? `<div class="row">${photo(i)}<div><b>${nameOf(i)}</b><div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${n}<button data-action="plus" data-i="${i}" ${n >= 10 ? "disabled" : ""} aria-label="+1">+</button></div></div><b>${money(n * prices[i])}</b></div>`
-              : "",
-          )
+          .map((l,i)=>`<div class="row configured-row">${photo(ids.indexOf(l.model))}<div><b>${nameOf(ids.indexOf(l.model))}</b><p class="cart-config">${esc(configurationSummary(l))}</p><div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
           .join("") +
           `<p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>
  <button class="cta" data-action="checkout">${t("Finalizează comanda", "Checkout")}${arrow}</button>${more}`,
@@ -259,14 +316,7 @@ function checkout(quote) {
   show(
     quote ? money(null) : t("Comandă", "Checkout"),
     `
- <b>${
-   quote
-     ? "SHIELD BESPOKE"
-     : bag
-         .map((n, i) => (n ? n + " × " + nameOf(i) : ""))
-         .filter(Boolean)
-         .join(" · ")
- }</b>
+ <div class="checkout-config">${quote?`<b>SHIELD BESPOKE</b><p>${t("Finisaj capse","Hardware finish")}: ${configurations[4].hardware}</p>`:bag.map(l=>`<p><b>${l.quantity} × ${nameOf(ids.indexOf(l.model))}</b><br><span class="cart-config">${esc(configurationSummary(l))}</span></p>`).join("")}</div>
  <p class="notice">${live ? t("Datele sunt folosite pentru procesarea solicitării.", "Details are used to process your request.") : t("Preluarea comenzilor este momentan indisponibilă.", "Order submission is currently unavailable.")}</p>
  <form method="dialog">
  ${field("customer", t("Nume complet", "Full name"), "text", "name")}
@@ -341,6 +391,7 @@ function checkout(quote) {
           id,
           lang: t("ro", "en"),
           items: quote ? null : bag,
+          ...(quote ? {quoteHardware:configurations[4].hardware} : {}),
           ...data,
           ...(selectedLocker ? { pickup: selectedLocker } : {}),
         }),
@@ -349,7 +400,7 @@ function checkout(quote) {
       const result = await res.json();
       if (!res.ok || result.id !== id) throw Error();
       if (!quote) {
-        bag.fill(0);
+        bag=[];
         persist();
       }
       show(
@@ -388,22 +439,32 @@ document.addEventListener("click", (e) => {
           : (slide + (action === "next" ? 1 : 4)) % 5;
       $(".hero").innerHTML = hero();
       break;
-    case "add":
-    case "plus":
-    case "minus":
-      bag[i] = Math.min(
-        10,
-        Math.max(0, bag[i] + (action === "minus" ? -1 : 1)),
-      );
-      persist();
-      viewBag();
+    case "preview-scroll":
+      $("#variant-preview")?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
       break;
+    case "add": {
+      const n=Number(i),config=configurations[n];
+      if(!config||n>3)break;
+      const line=normalizeLine({...config,model:ids[n],quantity:1});
+      if(!line){$("#config-error").textContent=t("Completează detaliile personalizării.","Enter the customisation details.");break;}
+      if(bag.filter(x=>x.model===line.model).reduce((sum,x)=>sum+x.quantity,0)>=10){$("#config-error").textContent=t("Maximum 10 bucăți per model.","Maximum 10 items per model.");break;}
+      const existing=bag.find(x=>lineKey(x)===lineKey(line));
+      if(existing)existing.quantity++;else bag.push(line);
+      persist();viewBag();break;
+    }
+    case "plus":
+    case "minus": {
+      const n=Number(i),line=bag[n];if(!line)break;
+      if(action==="minus"){line.quantity--;if(!line.quantity)bag.splice(n,1);}
+      else if(bag.filter(x=>x.model===line.model).reduce((sum,x)=>sum+x.quantity,0)<10)line.quantity++;
+      persist();viewBag();break;
+    }
     case "bag":
       viewBag();
       break;
     case "checkout":
     case "quote":
-      checkout(action === "quote");
+      if(action==="quote"||bag.length)checkout(action === "quote");
       break;
   }
 });

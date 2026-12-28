@@ -27,6 +27,8 @@ const files = {
   "/": "text/html; charset=utf-8",
   "/style.css": "text/css",
   "/app.js": "text/javascript",
+  "/configuration.mjs": "text/javascript",
+  "/variants/photos.mjs": "text/javascript",
   "/brand/logo-white.webp": "image/webp",
   "/brand/logo-black.webp": "image/webp",
   "/brand/icon-32.png": "image/png",

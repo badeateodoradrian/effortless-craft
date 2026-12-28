@@ -1,7 +1,6 @@
 import { admin } from "./admin.mjs";
+import {modelIds,modelPrices,hardwareFinishes,normalizeBag} from "./public/configuration.mjs";
 const countries = "ro,at,be,bg,hr,cy,cz,dk,ee,fi,fr,de,gr,hu,ie,it,lv,lt,lu,mt,nl,pl,pt,sk,si,es,se,gb,ch,no,is,li,al,ba,md,me,mk,rs,ua";
-const prices = [69, 99, 149, 249];
-const names = ["AIR", "CORE", "PRO", "SIGNATURE"];
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const invalid = () => reply({ error: "invalid" }, 400);
@@ -34,23 +33,22 @@ function parse(body) {
     total = null;
   if (quote) {
     if (!valid(body.details, 5, 1000)) return;
-    details = { model: "BESPOKE", message: body.details.trim() };
+    if(body.quoteHardware!==undefined&&!hardwareFinishes.includes(body.quoteHardware))return;
+    details = { model: "BESPOKE", message: body.details.trim(), ...(body.quoteHardware?{hardware:body.quoteHardware}:{}) };
   } else {
-    const { pickup: p, items } = body;
+    const {pickup:p}=body;
+    const items=normalizeBag(body.items);
     if (!p || !valid(p.id,1,100) || typeof p.carrierId !== "string" || p.carrierId.length > 100 ||
       !valid(p.name) || !valid(p.city) || !valid(p.address,2,240) ||
       !countries.split(",").includes(p.country) ||
-      !Array.isArray(items) || items.length !== 4 ||
-      !items.every(n => Number.isInteger(n) && n >= 0 && n <= 10) || !items.some(Boolean)) return;
-    total = items.reduce((sum,n,i) => sum + n * prices[i],0);
+      !items) return;
+    total=items.reduce((sum,l)=>sum+l.quantity*modelPrices[modelIds.indexOf(l.model)],0);
     details = {
       country:p.country, city:p.city, locker:p.name, lockerId:p.id, lockerAddress:p.address,
       carrierId:p.carrierId, lockerSource:"packeta", lockerVerified:false,
       shipping:"packeta",
       payment: "COD",
-      items: items.flatMap((n, i) =>
-        n ? [{ model: names[i], quantity: n, price: prices[i] }] : [],
-      ),
+      items:items.map(l=>({...l,model:l.model.toUpperCase(),price:modelPrices[modelIds.indexOf(l.model)]})),
     };
   }
   return [
@@ -83,7 +81,7 @@ export default {
       request.headers.get("Content-Type")?.split(";")[0] !== "application/json"
     )
       return reply({}, 415);
-    if (!request.body || Number(request.headers.get("Content-Length")) > 10000)
+    if (!request.body || Number(request.headers.get("Content-Length")) > 25000)
       return invalid();
     let values;
     try {
@@ -95,7 +93,7 @@ export default {
         const { value, done } = await reader.read();
         if (done) break;
         bytes += value.length;
-        if (bytes > 10000) {
+        if (bytes > 25000) {
           await reader.cancel();
           return invalid();
         }

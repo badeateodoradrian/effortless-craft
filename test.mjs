@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import worker from "./worker.mjs";
+import {defaults,modelIds} from "./public/configuration.mjs";
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("schema.sql", "utf8"));
 const env = {
@@ -30,7 +31,7 @@ const order = {
   email: "test@example.com",
   phone: "0722 000 000",
   pickup: {id:"12345",carrierId:"",name:"Locker 1",city:"Cluj-Napoca",country:"ro",address:"Test street, Cluj-Napoca"},
-  items: [1, 1, 1, 1],
+  items: modelIds.slice(0,4).map((model,i)=>({model,quantity:1,...defaults(i)})),
   total: 1,
 };
 async function check(patch, status, source = origin) {
@@ -47,7 +48,14 @@ async function check(patch, status, source = origin) {
 }
 assert.equal((await check({}, 201)).total, 566);
 await check({}, 201);
-await check({ items: [2,1,1,1] }, 409);
+const configOrder=crypto.randomUUID();
+const signature={model:"signature",quantity:1,...defaults(3),finish:"GRANITE",hardware:"BRONZE",technology:"RFID",custom:[{option:"EDGE",detail:"Blue"},{option:"SIGNATURE",detail:"AB"}]};
+assert.equal((await check({id:configOrder,items:[signature]},201)).total,249);
+const saved=JSON.parse(db.prepare("SELECT details FROM orders WHERE id=?").get(configOrder).details);
+assert.equal(saved.items[0].hardware,"BRONZE");assert.equal(saved.items[0].technology,"RFID");assert.equal(saved.items[0].custom.length,2);
+for(const bad of [{...signature,construction:"SLIM"},{...signature,technology:["NFC","RFID"]},{...signature,hardware:"GOLD"},{...signature,custom:[...signature.custom,{option:"RELIEF",detail:"Logo"}]},{...signature,custom:[{option:"COLOUR",detail:""}]},{...signature,model:"air"},{...signature,quantity:11}])await check({id:crypto.randomUUID(),items:[bad]},400);
+await check({id:crypto.randomUUID(),items:[{...signature,quantity:6},{...signature,quantity:5}]},400);
+await check({ items: order.items.map((l,i)=>i===0?{...l,quantity:2}:l) }, 409);
 await check({}, 403, "https://other.example");
 for (const items of [
   [0, 0, 0, 0],
@@ -88,7 +96,7 @@ assert.equal(savedLocker.lockerVerified,true);
 for (const pickup of [null, {...order.pickup,id:""}, {...order.pickup,country:"us"}, {...order.pickup,carrierId:123}]) await check({id:crypto.randomUUID(),pickup},400);
 assert.equal((await (await worker.fetch(new Request(origin+"/api/locker-config"),env)).json()).enabled,true);
 assert.deepEqual(await (await worker.fetch(new Request(origin+"/api/locker-config"),{})).json(),{enabled:false});
-assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders").get().n,3);
+assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders").get().n,4);
 env.ORDERS_ENABLED="false";
 await check({},503);
 console.log("Order and quote tests passed");
