@@ -129,6 +129,21 @@ function product(i) {
   return `<section class="split product">${photo(i)}<article><a class="back" href="${url("collection")}">← ${t("Colecție", "Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1><p>${desc[i]}</p><p class="note">${concept()}</p>
  ${i < 4 ? `<h3>${money(prices[i])}</h3><button class="cta" data-action="add" data-i="${i}">${t("Comandă", "Order now")}${arrow}</button>${benefits()}` : `<button class="cta" data-action="quote">${money(null)}${arrow}</button>`}</article></section>`;
 }
+function legalLinks() {
+  const links = [
+    ["terms", t("Termeni și condiții", "Terms and conditions")],
+    ["privacy", t("Politica de confidențialitate", "Privacy policy")],
+    ["delivery", t("Plată și livrare", "Payment and delivery")],
+    ["returns", t("Retur", "Returns")],
+    ["warranty", t("Garanția produselor", "Product guarantee")],
+    ["form", t("Formular de retur", "Return form")],
+    ["anpc", "ANPC"]
+  ];
+  return `<div class="store-legal" role="navigation" aria-label="${t("Informații legale","Legal information")}">
+    ${links.map(([key,label])=>`<a href="/legal.html${url(key)}">${label}</a>`).join("")}
+    <a href="https://reclamatiisal.anpc.ro/" rel="noopener noreferrer">SAL</a>
+  </div>`;
+}
 function render() {
   if (modal.open) modal.close();
   const [, lang, page = ""] = location.hash.split("/");
@@ -142,7 +157,7 @@ function render() {
     (i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
     collection() +
     info() +
-    "</main><footer>" +
+    "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
     '<span>© Effortless Craft</span><a href="' +
     url() +
@@ -262,6 +277,7 @@ function checkout(quote) {
      ? `<label>${t("Detalii despre personalizare", "Customisation details")}<textarea name="details" required minlength="5" maxlength="1000"></textarea></label>`
      : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
+ <p class="checkout-legal"><a href="/legal.html${url("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a></p>
  <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
   );

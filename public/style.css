@@ -700,3 +700,10 @@ header{height:184px}header .brand-logo{width:250px}footer{min-height:184px;heigh
 @media(max-width:800px){header{height:140px}header .brand-logo{width:180px}footer .brand-logo{width:180px}.dialog-brand .brand-logo{width:220px}footer{min-height:140px}}
 @media(max-width:365px){header .brand-logo{width:155px}header{height:120px}footer .brand-logo{width:150px}}
 .packeta-host{flex:1;min-height:0;width:100%;position:relative;background:#fff}.packeta-host iframe{width:100%;height:100%;border:0}.locker-map:disabled{opacity:.5}
+
+/* Store legal links, independent of the original logo and footer. */
+.store-legal{padding:26px var(--edge);display:flex;flex-wrap:wrap;justify-content:center;gap:12px 25px;background:#090909;border-top:1px solid #252525;color:#ccc;font-size:13px;line-height:1.55}
+.store-legal a{padding:7px 0;min-height:36px;display:inline-flex;align-items:center}
+.store-legal a:hover,.store-legal a:focus-visible,.checkout-legal a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.checkout-legal{font-size:12px;color:#ccc}.checkout-legal a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:650px){.store-legal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;justify-content:start;padding-block:20px}.store-legal a{min-height:44px}}
