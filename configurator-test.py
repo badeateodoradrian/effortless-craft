@@ -5,6 +5,7 @@ with sync_playwright() as pw:
  p=b.new_page()
  errors=[]
  p.on('pageerror',lambda e: errors.append(str(e)))
+ p.route('**/api/catalog',lambda r:r.fulfill(json={'products':[{'sku':m.upper(),'mode':'preorder' if m=='bespoke' else 'made_to_order'} for m in ['air','core','pro','signature','bespoke']]}))
  p.route('**/api/status',lambda r:r.fulfill(json={'live':False}))
  p.route('**/api/locker-config',lambda r:r.fulfill(json={'enabled':False}))
  p.set_default_timeout(3500)
@@ -29,10 +30,15 @@ with sync_playwright() as pw:
      assert p.locator('input[name=technology]:checked').count()==1
     if model=='signature':
      p.locator('input[name=custom-option][value=EDGE]').check()
-     p.locator('input[data-custom-detail=EDGE]').fill('Blue')
-     p.locator('input[name=custom-option][value=RELIEF]').check()
-     p.locator('input[data-custom-detail=RELIEF]').fill('Logo')
-     assert p.locator('input[name=custom-option]:disabled').count()==4
+     p.locator('input[name=custom-option][value=CUTOUT]').check()
+     assert p.locator('input[name=custom-option]:disabled').count()==5
+    assert p.locator('input[data-custom-detail]').count()==0
+    if model=='bespoke':
+     p.locator('input[name=custom-option][value=LOGO]').check()
+     p.locator('button[data-action=quote]').click()
+     assert p.locator('dialog textarea').count()==0
+     assert 'LOGO' in p.locator('.checkout-config').inner_text()
+     p.locator('button[data-action=close]').click()
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"),(w,lang,model)
     if w==390 and lang=='ro' and model=='signature':
      p.screenshot(path='../config-signature.png',full_page=True)
@@ -41,11 +47,8 @@ with sync_playwright() as pw:
   p.reload()
   p.locator('input[name=custom-option][value=COLOUR]').check()
   p.locator('button[data-action=add]').click()
-  assert p.locator('#config-error').inner_text()
-  p.locator('input[data-custom-detail=COLOUR]').fill('<test>')
-  p.locator('button[data-action=add]').click()
   assert p.locator('dialog').is_visible()
-  assert '<test>' in p.locator('.cart-config').inner_text()
+  assert 'COLOUR' in p.locator('.cart-config').inner_text()
   p.locator('button[data-action=close]').click()
   p.locator('input[name=hardware][value=NICKEL]').check()
   p.locator('button[data-action=add]').click()

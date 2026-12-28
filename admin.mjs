@@ -1,3 +1,4 @@
+import {inventory,saveInventory} from "./inventory.mjs";
 const statuses = [
   "new",
   "confirmed",
@@ -8,7 +9,6 @@ const statuses = [
   "returned",
 ];
 const codStatuses = ["pending", "collected", "remitted", "cancelled"];
-const catalog = { AIR: 69, CORE: 99, PRO: 149, SIGNATURE: 249, BESPOKE: null };
 const headers = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
@@ -162,7 +162,7 @@ export async function admin(req, env) {
         env.DB.prepare(
           "SELECT * FROM orders ORDER BY created_at DESC LIMIT 200",
         ).all(),
-        env.DB.prepare("SELECT sku,stock FROM products ORDER BY sku").all(),
+        inventory(env.DB),
         env.DB.prepare(
           "SELECT COUNT(*) AS count, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN ('cancelled','returned') THEN total_ron ELSE 0 END),0) AS total, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='remitted' THEN total_ron ELSE 0 END),0) AS remitted, SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) AS fresh, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='collected' THEN total_ron ELSE 0 END),0) AS collected FROM orders",
         ).first(),
@@ -172,10 +172,7 @@ export async function admin(req, env) {
       ]);
       return json({
         orders: orders.results,
-        products: products.results.map((p) => ({
-          ...p,
-          price: catalog[p.sku],
-        })),
+        products,
         stats,
         customers: customers.results,
         live: env.ORDERS_ENABLED === "true",
@@ -205,21 +202,9 @@ export async function admin(req, env) {
     }
     if (path === "/admin/api/stock" && method === "POST") {
       const d = await body(req);
-      if (
-        !d ||
-        !Object.hasOwn(catalog, d.sku) ||
-        !Number.isInteger(d.stock) ||
-        d.stock < 0 ||
-        d.stock > 100000
-      )
-        return json({ error: "invalid" }, 400);
-      const r = await env.DB.prepare("UPDATE products SET stock=? WHERE sku=?")
-        .bind(d.stock, d.sku)
-        .run();
-      return json(
-        { ok: r.meta.changes === 1 },
-        r.meta.changes === 1 ? 200 : 404,
-      );
+      if(!d || !(await saveInventory(env.DB,d))) return json({error:"invalid"},400);
+      return json({ok:true});
+
     }
     return json({}, 404);
   } catch {

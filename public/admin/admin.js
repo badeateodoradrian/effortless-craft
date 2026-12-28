@@ -121,7 +121,7 @@ function dispatchText(o) {
     ...(d.items || []).map((x) => [
       `SHIELD ${x.model} × ${x.quantity}`,
       x.construction,x.finish,x.hardware,x.technology,
-      ...(Array.isArray(x.custom)?x.custom.map(c=>c.option+": "+c.detail):[])
+      ...(Array.isArray(x.custom)?x.custom.map(c=>c.option+(c.detail?": "+c.detail:"")):[])
     ].filter(Boolean).join(" · ")),
   ]
     .filter(Boolean)
@@ -136,14 +136,19 @@ function orders() {
       ? rows
           .map((o) => {
             const d = details(o);
-            return `<article><div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? [d.message,d.hardware?"Capse: "+d.hardware:""].filter(Boolean).join("\n") : dispatchText(o))}</p><form data-id="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele Packeta</button>' : ""}</div><p role="status"></p></form></article>`;
+            return `<article><div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? [d.message,d.hardware?"Capse: "+d.hardware:"",...(Array.isArray(d.custom)?d.custom.map(c=>c.option+(c.detail?": "+c.detail:"")):[])].filter(Boolean).join("\n") : dispatchText(o))}</p><form data-id="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele Packeta</button>' : ""}</div><p role="status"></p></form></article>`;
           })
           .join("")
       : "<article><h3>Nicio solicitare găsită</h3><p>Nu există solicitări înregistrate.</p></article>"
   }</div>`;
 }
+const deliveryModes={
+  in_stock:"În stoc · 1–3 zile",
+  made_to_order:"Pe comandă · 3–7 zile",
+  preorder:"Precomandă · 7–14 zile"
+};
 function products() {
-  return `<h2>Produse și stocuri</h2><p>Prețurile sunt cele publicate în magazin. Stocul este deocamdată o evidență internă, fără rezervări automate.</p><div class="grid">${data.products.map((p) => `<article><span class="brand">SHIELD</span><h2>${esc(p.sku)}</h2><p>${p.price == null ? "Cere ofertă" : money(p.price)}</p><form data-sku="${esc(p.sku)}"><label>Bucăți în stoc<input name="stock" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${esc(p.stock)}" required></label><button class="primary">Actualizează stocul</button><p role="status"></p></form></article>`).join("")}</div>`;
+  return `<h2>Produse și stocuri</h2><p>Setează cantitatea și durata de livrare afișată în magazin pentru fiecare model. Stocul este gestionat manual.</p><div class="grid">${data.products.map(p=>`<article><h2>SHIELD ${esc(p.sku)}</h2><p>${p.price==null?"Cere ofertă":money(p.price)}</p><form data-sku="${esc(p.sku)}"><label>Bucăți în stoc<input name="stock" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${esc(p.stock)}" required></label><label>Durata de livrare<select name="mode" required>${options(deliveryModes,p.mode)}</select></label><button class="primary">Salvează</button><p role="status"></p></form></article>`).join("")}</div>`;
 }
 function customers() {
   return `<h2>Clienți</h2><div class="list">${data.customers.length ? data.customers.map((c) => `<article><h3>${esc(c.customer)}</h3><p>${esc(c.email)} · ${esc(c.phone)}</p><span class="label">${esc(c.requests)} solicitări</span></article>`).join("") : "<article>Nu există clienți înregistrați.</article>"}</div>`;
@@ -214,7 +219,8 @@ function render() {
         if (f.dataset.id) {
           await api("order", { id: f.dataset.id, ...d });
         } else {
-          await api("stock", { sku: f.dataset.sku, stock: Number(d.stock) });
+          if(d.mode==="in_stock"&&Number(d.stock)<1){status.textContent="Pentru În stoc, introdu cel puțin o bucată.";return;}
+          await api("stock", { sku: f.dataset.sku, stock: Number(d.stock), mode:d.mode });
         }
         status.textContent = "Salvat.";
         data = await api("dashboard");

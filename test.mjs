@@ -49,11 +49,11 @@ async function check(patch, status, source = origin) {
 assert.equal((await check({}, 201)).total, 566);
 await check({}, 201);
 const configOrder=crypto.randomUUID();
-const signature={model:"signature",quantity:1,...defaults(3),finish:"GRANITE",hardware:"BRONZE",technology:"RFID",custom:[{option:"EDGE",detail:"Blue"},{option:"SIGNATURE",detail:"AB"}]};
+const signature={model:"signature",quantity:1,...defaults(3),finish:"GRANITE",hardware:"BRONZE",technology:"RFID",custom:[{option:"EDGE"},{option:"LOGO"}]};
 assert.equal((await check({id:configOrder,items:[signature]},201)).total,249);
 const saved=JSON.parse(db.prepare("SELECT details FROM orders WHERE id=?").get(configOrder).details);
-assert.equal(saved.items[0].hardware,"BRONZE");assert.equal(saved.items[0].technology,"RFID");assert.equal(saved.items[0].custom.length,2);
-for(const bad of [{...signature,construction:"SLIM"},{...signature,technology:["NFC","RFID"]},{...signature,hardware:"GOLD"},{...signature,custom:[...signature.custom,{option:"RELIEF",detail:"Logo"}]},{...signature,custom:[{option:"COLOUR",detail:""}]},{...signature,model:"air"},{...signature,quantity:11}])await check({id:crypto.randomUUID(),items:[bad]},400);
+assert.equal(saved.items[0].hardware,"BRONZE");assert.equal(saved.items[0].technology,"RFID");assert.equal(saved.items[0].custom.length,2);assert.deepEqual(saved.items[0].custom,[{option:"EDGE"},{option:"LOGO"}]);
+for(const bad of [{...signature,construction:"SLIM"},{...signature,technology:["NFC","RFID"]},{...signature,hardware:"GOLD"},{...signature,custom:[...signature.custom,{option:"RELIEF",detail:"Logo"}]},{...signature,custom:[{option:"RELIEF"}]},{...signature,model:"air"},{...signature,quantity:11}])await check({id:crypto.randomUUID(),items:[bad]},400);
 await check({id:crypto.randomUUID(),items:[{...signature,quantity:6},{...signature,quantity:5}]},400);
 await check({ items: order.items.map((l,i)=>i===0?{...l,quantity:2}:l) }, 409);
 await check({}, 403, "https://other.example");
@@ -64,7 +64,6 @@ for (const items of [
   [11, 1, 1, 1],
   [1],
   [1, 1, 1, 1, 1],
-  null,
 ])
   await check({ items }, 400);
 for (const key of [
@@ -81,11 +80,13 @@ await check(
   {
     id: crypto.randomUUID(),
     items: null,
-    details: "Personalizare negru",
+    quoteCustom: [{option:"CUTOUT"},{option:"LOGO"}],
     lang: "en",
   },
   201,
 );
+await check({id:crypto.randomUUID(),items:null,quoteCustom:[{option:"RELIEF"}]},400);
+const quoteDetails=JSON.parse(db.prepare("SELECT details FROM orders WHERE kind='quote'").get().details);assert.deepEqual(quoteDetails.custom,[{option:"CUTOUT"},{option:"LOGO"}]);
 const lockerOrderId = crypto.randomUUID();
 await check({id:lockerOrderId, phone:"+48600111222",pickup:{...order.pickup,id:"ABC123",carrierId:"3060",country:"pl"}},201);
 const savedLocker=JSON.parse(db.prepare("SELECT details FROM orders WHERE id=?").get(lockerOrderId).details);

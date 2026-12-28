@@ -761,3 +761,8 @@ header{height:184px}header .brand-logo{width:250px}footer{min-height:184px;heigh
 @media(max-width:370px){.config-choice span{font-size:11px;padding:9px 9px}.swatch{width:14px;height:14px}.configured-row .photo{display:none}}
 
 .config-choice{margin:0}.custom-detail{margin:0}.variant-caption span{overflow-wrap:anywhere}
+
+.delivery-info{display:block;color:#a8a8a8;font-size:.82rem;line-height:1.55;margin:.6rem 0 1rem}.delivery-info strong{display:inline;color:#f1f1f1;font-size:inherit;font-weight:600}.model .delivery-info{margin:.35rem 0 0}.configured-row .delivery-info{margin:.25rem 0}.custom-options .config-choice span{white-space:normal}
+.custom-options .config-choice span{overflow-wrap:anywhere;line-height:1.3}
+
+.model .delivery-info strong{display:inline;margin:0;font-size:inherit}

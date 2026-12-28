@@ -16,8 +16,11 @@ const env = {
           return {
             run: () => ({ success: true, meta: stmt.run(...args) }),
             first: () => stmt.get(...args),
+            all: () => ({results:stmt.all(...args)}),
           };
         },
+        run: () => ({success:true,meta:stmt.run()}),
+        all: () => ({results:stmt.all()}),
       };
     },
   },
@@ -55,7 +58,7 @@ http
       );
       return;
     }
-    if (!["/api/orders", "/api/status", "/api/locker-config"].includes(req.url)) {
+    if (!["/api/orders", "/api/status", "/api/catalog", "/api/locker-config"].includes(req.url)) {
       res.writeHead(404).end();
       return;
     }

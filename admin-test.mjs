@@ -64,6 +64,8 @@ await call("/admin/api/dashboard", 401, { cookie: session.slice(0, -1) + "z" });
 let r = await call("/admin/api/dashboard", 200);
 let d = await r.json();
 assert.equal(d.products.length, 5);
+assert.equal(d.products.find(p=>p.sku==="BESPOKE").mode,"preorder");
+assert.equal(d.products.find(p=>p.sku==="AIR").mode,"made_to_order");
 assert.equal(d.live, false);
 assert.equal(d.stats.count, 0);
 await call("/admin/api/stock", 403, {
@@ -71,13 +73,21 @@ await call("/admin/api/stock", 403, {
   source: "https://evil.example",
 });
 for (const stock of [-1, 1.5, 100001, "5"])
-  await call("/admin/api/stock", 400, { data: { sku: "AIR", stock } });
+  await call("/admin/api/stock", 400, { data: { sku: "AIR", stock,mode:"made_to_order" } });
 await call("/admin/api/stock", 400, { data: { sku: "FALSE", stock: 3 } });
-await call("/admin/api/stock", 200, { data: { sku: "AIR", stock: 7 } });
+await call("/admin/api/stock", 200, { data: { sku: "AIR", stock: 7,mode:"in_stock" } });
 assert.equal(
-  db.prepare("SELECT stock FROM products WHERE sku='AIR'").get().stock,
+  db.prepare("SELECT stock FROM product_availability WHERE sku='AIR'").get().stock,
   7,
 );
+await call("/admin/api/stock",400,{data:{sku:"AIR",stock:0,mode:"in_stock"}});
+await call("/admin/api/stock",400,{data:{sku:"AIR",stock:3,mode:"other"}});
+for(const sku of ["CORE","PRO","SIGNATURE","BESPOKE"])await call("/admin/api/stock",200,{data:{sku,stock:0,mode:"preorder"}});
+const pub=await (await call("/api/catalog",200,{cookie:""})).json();
+assert.deepEqual(pub.products.find(p=>p.sku==="AIR"),{sku:"AIR",mode:"in_stock"});
+assert.equal(pub.products.every(p=>!Object.hasOwn(p,"stock")),true);
+await call("/admin/api/stock",200,{data:{sku:"AIR",stock:0,mode:"made_to_order"}});
+assert.equal((await (await call("/api/catalog",200)).json()).products[0].mode,"made_to_order");
 const id = crypto.randomUUID();
 db.prepare(
   "INSERT INTO orders (id,kind,lang,customer,email,phone,details,total_ron) VALUES (?,?,?,?,?,?,?,?)",

@@ -33,3 +33,6 @@ Documentație: https://docs.packeta.com/docs/pudo-delivery/widget. PACKETA_WIDGE
 ## Configurator
 AIR și CORE: SLIM 1 mm / SOLID 1,5 mm. PRO și SIGNATURE: doar SOLID. Finisaje CARBON / ORIGINAL / GRANITE, capse BRONZE / NICKEL / STEEL. PRO/SIGNATURE aleg o singură tehnologie NFC sau RFID. SIGNATURE: cel mult două personalizări, fiecare cu descriere. BESPOKE: ofertă individuală și finisaj capse ales. Configurațiile diferite se păstrează separat în coș și în detaliile comenzii din admin. Serverul validează opțiunile și prețurile. Coșurile vechi, fără configurație, trebuie refăcute.
 Fotografiile reale se adaugă în public/variants conform README.md din acel director. Până atunci, ilustrația de configurare este orientativă; fotografiile de concept ale modelelor rămân disponibile separat.
+
+### Disponibilitate și personalizare
+În admin, Produse & stocuri, fiecare model are stoc și mod de livrare independent (În stoc 1–3 zile, Pe comandă 3–7 zile, Precomandă 7–14 zile). Stocul este gestionat manual. Noua tabelă product_availability se creează idempotent și păstrează stocul vechi ca valoare de rezervă până la prima salvare. API-ul public catalog expune numai modurile de livrare. SIGNATURE acceptă maximum două opțiuni, BESPOKE acceptă toate opțiunile; detaliile se stabilesc ulterior prin contact, fără câmpuri de text.

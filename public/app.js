@@ -1,4 +1,4 @@
-import {modelIds as ids,modelPrices as prices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey} from "./configuration.mjs";
+import {modelIds as ids,modelPrices as prices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
 import {variantPhotos} from "./variants/photos.mjs";
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -9,6 +9,7 @@ let slide = 0,
   live = false,
   busy = false;
 let bag = [];
+let availability = Object.create(null);
 const configurations = ids.map((_,i)=>defaults(i));
 try {
   const saved = JSON.parse(sessionStorage.getItem("shield-configured"));
@@ -16,6 +17,27 @@ try {
 } catch {}
 const esc = v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t = (ro, eng) => (en ? eng : ro);
+function deliveryLabel(mode){
+  return ({
+    in_stock:t("În stoc · 1–3 zile","In stock · 1–3 days"),
+    made_to_order:t("Pe comandă · 3–7 zile","Made to order · 3–7 days"),
+    preorder:t("Precomandă · 7–14 zile","Preorder · 7–14 days")
+  })[mode]||t("Termen la confirmare","Lead time on confirmation");
+}
+function deliveryInfo(i){
+  return `<span class="delivery-info" data-delivery-model="${ids[i]}">${t("Durată de livrare","Delivery time")}: <strong>${deliveryLabel(availability[ids[i]])}</strong></span>`;
+}
+async function refreshDelivery(){
+  try{
+    const response=await fetch("/api/catalog",{cache:"no-store"});
+    if(!response.ok)return;
+    const {products}=await response.json();
+    if(!Array.isArray(products))return;
+    availability=Object.create(null);
+    for(const p of products){const model=String(p.sku).toLowerCase();if(ids.includes(model)&&deliveryModes.includes(p.mode))availability[model]=p.mode;}
+    for(const el of document.querySelectorAll("[data-delivery-model]"))el.querySelector("strong").textContent=deliveryLabel(availability[el.dataset.deliveryModel]);
+  }catch{}
+}
 const money = (x) =>
   x === null ? t("Cere ofertă", "Get a quote") : x + t(" lei", " RON");
 const nameOf = (i) => "SHIELD " + ids[i].toUpperCase();
@@ -73,7 +95,7 @@ function hero() {
 }
 function collection() {
   return `<section id="collection"><h2>${t("Colecția", "The collection")} <sup>05</sup></h2>
- <div class="grid">${ids.map((id, i) => `<a class="model" href="${url(id)}">${photo(i)}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}</a>`).join("")}</div><p class="note">${concept()}</p></section>`;
+ <div class="grid">${ids.map((id, i) => `<a class="model" href="${url(id)}">${photo(i)}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`).join("")}</div><p class="note">${concept()}</p></section>`;
 }
 function info() {
   const qa = [
@@ -94,8 +116,8 @@ function info() {
     [
       t("Pot personaliza portofelul?", "Can I personalise my wallet?"),
       t(
-        "Alege SHIELD BESPOKE și descrie culoarea, textura și detaliile dorite. Cererea de ofertă nu implică o comandă.",
-        "Choose SHIELD BESPOKE and describe your preferred colour, texture and details. A quote request does not place an order.",
+        "Selectează opțiunile dorite la SHIELD SIGNATURE sau BESPOKE. Te contactăm pentru stabilirea detaliilor. Cererea de ofertă nu implică o comandă.",
+        "Select the desired options for SHIELD SIGNATURE or BESPOKE. We contact you to agree the details. A quote request does not place an order.",
       ),
     ],
   ];
@@ -106,20 +128,20 @@ function info() {
 const thicknessLabel = value=>value==="SLIM"?t("SLIM · 1 mm","SLIM · 1 mm"):t("SOLID · 1,5 mm","SOLID · 1.5 mm");
 const technologyLabel = value=>value==="NFC"?"NFC Tag":value==="RFID"?"RFID Protection":"";
 function configurationSummary(config){
-  return [thicknessLabel(config.construction),config.finish,config.hardware,technologyLabel(config.technology),...(config.custom||[]).map(c=>c.option+" — "+c.detail)].filter(Boolean).join(" · ");
+  return [thicknessLabel(config.construction),config.finish,config.hardware,technologyLabel(config.technology),...(config.custom||[]).map(c=>c.option+(c.detail?" — "+c.detail:""))].filter(Boolean).join(" · ");
 }
 function optionGroup(key,title,values,selected,label=v=>v){
   return `<fieldset class="config-group"><legend>${title}</legend><div class="config-options">${values.map(v=>`<label class="config-choice"><input type="radio" name="${key}" value="${v}" ${v===selected?"checked":""}><span>${key==="finish"||key==="hardware"?`<i class="swatch ${v.toLowerCase()}" aria-hidden="true"></i>`:""}${label(v)}</span></label>`).join("")}</div></fieldset>`;
 }
 const personalLabel = option=>({
   COLOUR:t("Culoare","Colour"),PATTERN:t("Model decorativ","Pattern"),SIGNATURE:t("Semnătură","Signature"),
-  CONTRAST:t("Contrast interior/exterior","Inside/outside contrast"),EDGE:t("Culoarea marginilor","Edge colour"),RELIEF:t("Element în relief","Relief")
+  CONTRAST:t("Contrast interior/exterior","Inside/outside contrast"),EDGE:t("Culoarea marginilor","Edge colour"),CUTOUT:t("Decupare / adâncitură","Cutout / recess"),LOGO:t("Logo","Logo")
 }[option]);
-function customFields(config){
-  return `<fieldset class="config-group custom-group"><legend>${t("Personalizare","Personalisation")} <span id="custom-count">${config.custom.length}/2</span></legend>
-  <div class="config-options custom-options">${personalisations.map(option=>`<label class="config-choice"><input type="checkbox" name="custom-option" value="${option}" ${config.custom.some(c=>c.option===option)?"checked":config.custom.length>=2?"disabled":""}><span>${option}</span></label>`).join("")}</div>
-  <p class="config-hint">${t("Alege maximum două opțiuni incluse în preț. Descrie personalizarea dorită.","Choose up to two options included in the price. Describe your customisation.")}</p>
-  <div id="custom-details">${config.custom.map(c=>`<label class="custom-detail">${personalLabel(c.option)}<input data-custom-detail="${c.option}" type="text" maxlength="120" value="${esc(c.detail)}" placeholder="${t("Detalii","Details")}" required></label>`).join("")}</div></fieldset>`;
+function customFields(i,config){
+  const max=i===3?2:personalisations.length;
+  return `<fieldset class="config-group custom-group"><legend>${t("Personalizare","Personalisation")} <span id="custom-count">${config.custom.length}/${max}</span></legend>
+  <div class="config-options custom-options">${personalisations.map(option=>`<label class="config-choice"><input type="checkbox" name="custom-option" value="${option}" ${config.custom.some(c=>c.option===option)?"checked":config.custom.length>=max?"disabled":""}><span title="${personalLabel(option)}">${option==="CUTOUT"?t("CUTOUT / RECESS · decupare / adâncitură","CUTOUT / RECESS"):option}</span></label>`).join("")}</div>
+  <p class="config-hint">${i===3?t("Alege maximum două opțiuni incluse în preț. Te contactăm pentru detalii.","Choose up to two options included in the price. We contact you for details."):t("Selectează opțiunile dorite. Te contactăm pentru ofertă și detalii.","Select the options you want. We contact you to agree the quote and details.")}</p></fieldset>`;
 }
 function previewMarkup(i,config){
   const key=photoKey(ids[i],config);
@@ -149,11 +171,12 @@ function product(i) {
    </div>
    <article><a class="back" href="${url("collection")}">← ${t("Colecție","Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1>
    ${standard?`<h3 class="configured-price">${money(prices[i])}</h3>`:`<p>${t("Personalizare integrală, realizată pe bază de ofertă individuală.","Fully personalised, made to an individual quote.")}</p>`}
+   ${deliveryInfo(i)}
    <div class="configurator" data-model="${i}" aria-label="${t("Configurează portofelul","Configure your wallet")}">
    ${standard?optionGroup("construction",t("Construcție","Construction"),constructionOptions(i),config.construction,thicknessLabel)+optionGroup("finish",t("Finisaj","Surface finish"),finishes,config.finish):""}
    ${optionGroup("hardware",t("Finisaj capse","Hardware finish"),hardwareFinishes,config.hardware)}
    ${techOptions(i).length?optionGroup("technology",t("Tehnologie · o singură opțiune","Technology · choose one"),techOptions(i),config.technology,technologyLabel):""}
-   ${i===3?customFields(config):""}
+   ${i>=3?customFields(i,config):""}
    <p class="config-hint"><button type="button" class="view-preview" data-action="preview-scroll">${t("Vezi previzualizarea","View preview")} ↑</button></p>
    <p class="config-error" id="config-error" role="alert"></p>
    </div>
@@ -164,30 +187,25 @@ function product(i) {
 function syncCustom(i,container){
   const c=configurations[i];
   const count=container.querySelector("#custom-count");
-  if(count)count.textContent=c.custom.length+"/2";
+  const max=i===3?2:personalisations.length;
+  if(count)count.textContent=c.custom.length+"/"+max;
   for(const input of container.querySelectorAll('input[name="custom-option"]')){
     input.checked=c.custom.some(v=>v.option===input.value);
-    input.disabled=!input.checked&&c.custom.length===2;
+    input.disabled=!input.checked&&c.custom.length>=max;
   }
-  const fields=container.querySelector("#custom-details");
-  if(fields)fields.innerHTML=c.custom.map(v=>`<label class="custom-detail">${personalLabel(v.option)}<input data-custom-detail="${v.option}" type="text" maxlength="120" value="${esc(v.detail)}" placeholder="${t("Detalii","Details")}" required></label>`).join("");
+
 }
 document.addEventListener("change",e=>{
   const input=e.target,container=input.closest?.(".configurator");if(!container)return;
   const i=Number(container.dataset.model),c=configurations[i];if(!c)return;
   if(input.name==="custom-option"){
-    if(input.checked&&c.custom.length<2&&!c.custom.some(v=>v.option===input.value))c.custom.push({option:input.value,detail:""});
+    if(input.checked&&c.custom.length<(i===3?2:personalisations.length)&&!c.custom.some(v=>v.option===input.value))c.custom.push({option:input.value});
     else if(!input.checked)c.custom=c.custom.filter(v=>v.option!==input.value);
     syncCustom(i,container);
   }else if(["construction","finish","hardware","technology"].includes(input.name))c[input.name]=input.value;
   else return;
   $("#config-error").textContent="";
   updatePreview(i);
-});
-document.addEventListener("input",e=>{
-  const input=e.target,container=input.closest?.(".configurator"); if(!container||!input.dataset.customDetail)return;
-  const entry=configurations[Number(container.dataset.model)].custom.find(v=>v.option===input.dataset.customDetail);
-  if(entry){entry.detail=input.value;$("#config-error").textContent="";}
 });
 function legalLinks() {
   const links = [
@@ -301,7 +319,7 @@ function viewBag() {
     !amount()
       ? `<p>${t("Coșul este gol.", "Your bag is empty.")}</p>${more}`
       : bag
-          .map((l,i)=>`<div class="row configured-row">${photo(ids.indexOf(l.model))}<div><b>${nameOf(ids.indexOf(l.model))}</b><p class="cart-config">${esc(configurationSummary(l))}</p><div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
+          .map((l,i)=>`<div class="row configured-row">${photo(ids.indexOf(l.model))}<div><b>${nameOf(ids.indexOf(l.model))}</b><p class="cart-config">${esc(configurationSummary(l))}</p>${deliveryInfo(ids.indexOf(l.model))}<div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
           .join("") +
           `<p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>
  <button class="cta" data-action="checkout">${t("Finalizează comanda", "Checkout")}${arrow}</button>${more}`,
@@ -316,7 +334,7 @@ function checkout(quote) {
   show(
     quote ? money(null) : t("Comandă", "Checkout"),
     `
- <div class="checkout-config">${quote?`<b>SHIELD BESPOKE</b><p>${t("Finisaj capse","Hardware finish")}: ${configurations[4].hardware}</p>`:bag.map(l=>`<p><b>${l.quantity} × ${nameOf(ids.indexOf(l.model))}</b><br><span class="cart-config">${esc(configurationSummary(l))}</span></p>`).join("")}</div>
+ <div class="checkout-config">${quote?`<b>SHIELD BESPOKE</b><p>${t("Finisaj capse","Hardware finish")}: ${configurations[4].hardware}</p><p>${esc(configurations[4].custom.map(c=>c.option).join(" · "))}</p>${deliveryInfo(4)}`:bag.map(l=>`<p><b>${l.quantity} × ${nameOf(ids.indexOf(l.model))}</b><br><span class="cart-config">${esc(configurationSummary(l))}</span>${deliveryInfo(ids.indexOf(l.model))}</p>`).join("")}</div>
  <p class="notice">${live ? t("Datele sunt folosite pentru procesarea solicitării.", "Details are used to process your request.") : t("Preluarea comenzilor este momentan indisponibilă.", "Order submission is currently unavailable.")}</p>
  <form method="dialog">
  ${field("customer", t("Nume complet", "Full name"), "text", "name")}
@@ -324,7 +342,7 @@ function checkout(quote) {
  ${field("phone", t("Telefon mobil (cu prefix internațional)", "Mobile phone (with country code)"), "tel", "tel", 'placeholder="+40 7xx xxx xxx"')}
  ${
    quote
-     ? `<label>${t("Detalii despre personalizare", "Customisation details")}<textarea name="details" required minlength="5" maxlength="1000"></textarea></label>`
+     ? `<p>${t("Te contactăm pentru stabilirea detaliilor și a ofertei.","We contact you to agree the details and quote.")}</p>`
      : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
  <p class="checkout-legal"><a href="/legal.html${url("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="/legal.html${url("notice")}" target="_blank" rel="noopener">${t("Garanția legală","Legal guarantee")}</a></p>
@@ -355,8 +373,7 @@ function checkout(quote) {
     const error = $("[role=alert]");
     if (
       !/^\+[1-9]\d{6,14}$/.test(data.phone.replace(/[ ()-]/g, "").replace(/^0(?=[67]\d{8}$)/, "+40")) ||
-      Object.values(data).some((v) => v.trim().length < 2) ||
-      (quote && data.details.trim().length < 5)
+      Object.values(data).some((v) => v.trim().length < 2)
     ) {
       error.textContent = t(
         "Verifică numărul de telefon și câmpurile completate.",
@@ -391,7 +408,7 @@ function checkout(quote) {
           id,
           lang: t("ro", "en"),
           items: quote ? null : bag,
-          ...(quote ? {quoteHardware:configurations[4].hardware} : {}),
+          ...(quote ? {quoteHardware:configurations[4].hardware,quoteCustom:configurations[4].custom} : {}),
           ...data,
           ...(selectedLocker ? { pickup: selectedLocker } : {}),
         }),
@@ -446,7 +463,7 @@ document.addEventListener("click", (e) => {
       const n=Number(i),config=configurations[n];
       if(!config||n>3)break;
       const line=normalizeLine({...config,model:ids[n],quantity:1});
-      if(!line){$("#config-error").textContent=t("Completează detaliile personalizării.","Enter the customisation details.");break;}
+      if(!line){$("#config-error").textContent=t("Verifică opțiunile selectate.","Check the selected options.");break;}
       if(bag.filter(x=>x.model===line.model).reduce((sum,x)=>sum+x.quantity,0)>=10){$("#config-error").textContent=t("Maximum 10 bucăți per model.","Maximum 10 items per model.");break;}
       const existing=bag.find(x=>lineKey(x)===lineKey(line));
       if(existing)existing.quantity++;else bag.push(line);
@@ -474,6 +491,8 @@ modal.oncancel = (e) => {
 modal.addEventListener("close", closeLockerPicker);
 window.addEventListener("hashchange", render);
 render();
+refreshDelivery();
+window.addEventListener("focus",refreshDelivery);
 if (location.protocol !== "file:")
   fetch("/api/status", { cache: "no-store" })
     .then((r) => r.json())

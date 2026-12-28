@@ -1,5 +1,6 @@
+import {inventory} from "./inventory.mjs";
 import { admin } from "./admin.mjs";
-import {modelIds,modelPrices,hardwareFinishes,normalizeBag} from "./public/configuration.mjs";
+import {modelIds,modelPrices,hardwareFinishes,normalizeBag,normalizeCustom,personalisations} from "./public/configuration.mjs";
 const countries = "ro,at,be,bg,hr,cy,cz,dk,ee,fi,fr,de,gr,hu,ie,it,lv,lt,lu,mt,nl,pl,pt,sk,si,es,se,gb,ch,no,is,li,al,ba,md,me,mk,rs,ua";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -32,9 +33,10 @@ function parse(body) {
   let details,
     total = null;
   if (quote) {
-    if (!valid(body.details, 5, 1000)) return;
+    const custom=normalizeCustom(body.quoteCustom??[],personalisations.length);
+    if(!custom)return;
     if(body.quoteHardware!==undefined&&!hardwareFinishes.includes(body.quoteHardware))return;
-    details = { model: "BESPOKE", message: body.details.trim(), ...(body.quoteHardware?{hardware:body.quoteHardware}:{}) };
+    details = { model: "BESPOKE", custom, ...(body.quoteHardware?{hardware:body.quoteHardware}:{}) };
   } else {
     const {pickup:p}=body;
     const items=normalizeBag(body.items);
@@ -69,6 +71,11 @@ export default {
       return admin(request, env);
     const live = !!env.DB && env.ORDERS_ENABLED === "true";
     if (url.pathname === "/api/status") return reply({ live });
+    if (url.pathname === "/api/catalog") {
+      if(request.method!=="GET")return reply({},405);
+      try { return reply({products:(await inventory(env.DB)).map(({sku,mode})=>({sku,mode}))}); }
+      catch { return reply({error:"unavailable"},503); }
+    }
     if (url.pathname === "/api/locker-config") {
       const apiKey = env.PACKETA_WIDGET_KEY;
       return reply(valid(apiKey,16,16) ? { enabled:true, apiKey, countries } : { enabled:false });

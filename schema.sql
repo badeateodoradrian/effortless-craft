@@ -20,3 +20,5 @@ CREATE INDEX IF NOT EXISTS orders_created_idx ON orders(created_at DESC);
 CREATE TABLE IF NOT EXISTS admin_attempts (slot INTEGER PRIMARY KEY, attempts INTEGER NOT NULL);
 
 CREATE TABLE IF NOT EXISTS admin_credentials (id INTEGER PRIMARY KEY CHECK(id=1), salt TEXT NOT NULL, verifier TEXT NOT NULL, session_key TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS product_availability (sku TEXT PRIMARY KEY, stock INTEGER NOT NULL CHECK(stock>=0 AND stock<=100000), mode TEXT NOT NULL CHECK(mode IN ('in_stock','made_to_order','preorder')));
