@@ -1,5 +1,5 @@
 import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
-import {variantPhotos,originalFinishGallery} from "./variants/photos.mjs";
+import {variantPhotos,finishGallery} from "./variants/photos.mjs";
 "use strict";
 const $ = (s) => document.querySelector(s);
 const modal = $("dialog");
@@ -14,7 +14,7 @@ const modelVisible=i=>!shop.products.find(p=>p.sku===ids[i].toUpperCase())?.hidd
 const variantStatus=(i,c)=>shop.variants.find(v=>v.key===[ids[i].toUpperCase(),c.construction,c.finish,c.hardware].join("-"));
 const variantAllowed=(i,c)=>modelVisible(i)&&!variantStatus(i,c)?.hidden&&variantStatus(i,c)?.available!==false;
 const galleryFor=(i,c)=>{
- const base=originalFinishGallery(ids[i],c)||{};
+ const base=finishGallery(ids[i],c)||{};
  const prefix=[ids[i].toUpperCase(),c.finish,c.hardware].join("-");
  const out={...base};
  for(const v of ["exterior","interior","profile","detail","packaging"]){const key=prefix+"-"+v;if(shop.photos.includes(key))out[v]="/api/photo?key="+key;}
@@ -208,7 +208,7 @@ function updatePreview(i,view="exterior",focus=false){
 }
 function bagPhoto(line){
   const gallery=galleryFor(ids.indexOf(line.model),line);
-  return gallery?.exterior?`<img class="photo cart-original" src="${esc(gallery.exterior)}" width="1100" height="1100" alt="${esc(nameOf(ids.indexOf(line.model))+" · ORIGINAL · "+line.hardware)}" loading="lazy">`:photo(ids.indexOf(line.model));
+  return gallery?.exterior?`<img class="photo cart-original" src="${esc(gallery.exterior)}" width="1100" height="1100" alt="${esc(nameOf(ids.indexOf(line.model))+" · "+line.finish+" · "+line.hardware)}" loading="lazy">`:photo(ids.indexOf(line.model));
 }
 function product(i) {
   const config=configurations[i];

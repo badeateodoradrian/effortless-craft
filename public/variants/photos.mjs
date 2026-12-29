@@ -1,14 +1,11 @@
 // Exact configuration photographs can be added here when available.
 // Keys: model-construction-surface-hardware-technology. NONE = no technology.
 export const variantPhotos = Object.freeze({});
-// Original finish reference photos, shared only across CORE, PRO and SIGNATURE.
-const originalFront = Object.freeze({
-  BRONZE: "/variants/original/bronze.webp",
-  NICKEL: "/variants/original/nickel.webp",
-  STEEL: "/variants/original/steel.webp",
-});
-const originalInterior = "/variants/original/interior.webp";
-export function originalFinishGallery(model,config){
-  if(!["core","pro","signature"].includes(model)||config.finish!=="ORIGINAL"||!Object.hasOwn(originalFront,config.hardware))return null;
-  return {exterior:originalFront[config.hardware],interior:originalInterior};
+// Reference finish galleries shared only across CORE, PRO and SIGNATURE.
+const referenceFinishes=Object.freeze({ORIGINAL:"original",CARBON:"carbon"});
+const hardware=Object.freeze({BRONZE:"bronze",NICKEL:"nickel",STEEL:"steel"});
+export function finishGallery(model,config){
+  if(!["core","pro","signature"].includes(model)||!Object.hasOwn(referenceFinishes,config.finish)||!Object.hasOwn(hardware,config.hardware))return null;
+  const dir="/variants/"+referenceFinishes[config.finish]+"/";
+  return {exterior:dir+hardware[config.hardware]+".webp",interior:dir+"interior.webp"};
 }

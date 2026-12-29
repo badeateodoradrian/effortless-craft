@@ -9,3 +9,6 @@ Fotografiile sunt afișate doar pentru configurația exactă asociată. Dacă nu
 
 ## ORIGINAL
 CORE, PRO și SIGNATURE folosesc fotografiile de referință din original/ (bronze.webp, nickel.webp, steel.webp), în funcție de capsele selectate. Interiorul (interior.webp) este comun. Fotografii de finisaj, nu simulări ale grosimii sau personalizării. AIR și BESPOKE nu folosesc această galerie. Imaginile sunt WebP 1100 × 1100, fără metadate.
+
+## CARBON
+Aceeași logică de galerie pentru CORE, PRO și SIGNATURE, cu exterior separat pentru fiecare finisaj de capse și interior comun în carbon/.
