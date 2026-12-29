@@ -1,3 +1,4 @@
+import {commerce,saveCommerce,ensureCommerce} from "./commerce.mjs";
 import {inventory,saveInventory} from "./inventory.mjs";
 const statuses = [
   "new",
@@ -61,7 +62,7 @@ async function authorised(req, secret) {
     return false;
   return equal(sig, await sign(secret, "session:" + expiry + "." + nonce));
 }
-async function body(req) {
+async function body(req,limit=10000) {
   if (
     req.headers.get("Content-Type")?.split(";")[0] !== "application/json" ||
     !req.body
@@ -76,7 +77,7 @@ async function body(req) {
       const { value, done } = await reader.read();
       if (done) break;
       bytes += value.length;
-      if (bytes > 10000) {
+      if (bytes > limit) {
         await reader.cancel();
         return null;
       }
@@ -158,7 +159,7 @@ export async function admin(req, env) {
     if (path === "/admin/api/logout" && method === "POST")
       return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
     if (path === "/admin/api/dashboard" && method === "GET") {
-      const [orders, products, stats, customers] = await Promise.all([
+      const [orders, products, stats, customers, shop] = await Promise.all([
         env.DB.prepare(
           "SELECT * FROM orders ORDER BY created_at DESC LIMIT 200",
         ).all(),
@@ -169,8 +170,10 @@ export async function admin(req, env) {
         env.DB.prepare(
           "SELECT email, MAX(customer) AS customer, MAX(phone) AS phone, COUNT(*) AS requests FROM orders GROUP BY email ORDER BY MAX(created_at) DESC LIMIT 200",
         ).all(),
+        commerce(env.DB,true),
       ]);
       return json({
+        shop,
         orders: orders.results,
         products,
         stats,
@@ -179,6 +182,7 @@ export async function admin(req, env) {
         shipping: "manual",
       });
     }
+    if(path.startsWith("/admin/api/shop/")&&method==="POST"){const action=path.split("/").pop();const d=await body(req,action==="photo"?720000:10000);const ok=await saveCommerce(env.DB,action,d);return json({ok},ok?200:400);}
     if (path === "/admin/api/order" && method === "POST") {
       const d = await body(req);
       if (
@@ -190,11 +194,12 @@ export async function admin(req, env) {
         !validText(d.notes, 2000)
       )
         return json({ error: "invalid" }, 400);
-      const r = await env.DB.prepare(
+      await ensureCommerce(env.DB);
+      let r;try {r= await env.DB.prepare(
         "UPDATE orders SET status=?,cod_status=?,awb=?,notes=? WHERE id=?",
       )
         .bind(d.status, d.cod_status, d.awb.trim(), d.notes, d.id)
-        .run();
+        .run();}catch(e){if(String(e).includes("variant_stock"))return json({error:"stock"},409);throw e;}
       return json(
         { ok: r.meta.changes === 1 },
         r.meta.changes === 1 ? 200 : 404,
@@ -211,4 +216,5 @@ export async function admin(req, env) {
     return json({ error: "unavailable" }, 503);
   }
 }
+
 

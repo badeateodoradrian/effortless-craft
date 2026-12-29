@@ -17,8 +17,10 @@ const env = {
           return {
             run: () => ({ success: true, meta: stmt.run(...args) }),
             first: () => stmt.get(...args),
+            all: () => ({results:stmt.all(...args)}),
           };
         },
+        first:()=>stmt.get(),all:()=>({results:stmt.all()}),run:()=>({success:true,meta:stmt.run()}),
       };
     },
   },
@@ -106,3 +108,4 @@ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders").get().n,4);
 env.ORDERS_ENABLED="false";
 await check({},503);
 console.log("Order and quote tests passed");
+

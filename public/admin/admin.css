@@ -258,3 +258,5 @@ nav button[aria-current="true"] {
 .admin-logo{display:block;width:130px;height:auto;max-width:100%;object-fit:contain;margin-bottom:8px}
 .login .admin-logo{width:190px;margin:0 auto 20px}
 @media(max-width:480px){header .admin-logo{width:105px}.login .admin-logo{width:164px}}
+
+.admin-photo{width:100%;max-width:180px;aspect-ratio:1;object-fit:contain;background:#fff}.variant-admin-list{max-height:300px;overflow:auto;overflow-wrap:anywhere}.certificate-row{border-top:1px solid #444;padding:12px 0;overflow-wrap:anywhere}.print-certificate{display:none}@media print{body>*{display:none!important}.print-certificate{display:block!important;background:white;color:black;padding:50px;text-align:center}.print-certificate *{color:black!important}}form label:has(input[type=checkbox]){display:flex;align-items:center;gap:12px}form input[type=checkbox]{width:auto}

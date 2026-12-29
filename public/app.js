@@ -1,4 +1,4 @@
-import {modelIds as ids,modelPrices as prices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
+import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
 import {variantPhotos,originalFinishGallery} from "./variants/photos.mjs";
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -9,8 +9,25 @@ let slide = 0,
   live = false,
   busy = false;
 let bag = [];
+let prices=[...defaultPrices], shop={products:[],variants:[],photos:[],settings:{}}, discountCode="",discountPercent=0;
+const modelVisible=i=>!shop.products.find(p=>p.sku===ids[i].toUpperCase())?.hidden;
+const variantStatus=(i,c)=>shop.variants.find(v=>v.key===[ids[i].toUpperCase(),c.construction,c.finish,c.hardware].join("-"));
+const variantAllowed=(i,c)=>modelVisible(i)&&!variantStatus(i,c)?.hidden&&variantStatus(i,c)?.available!==false;
+const galleryFor=(i,c)=>{
+ const base=originalFinishGallery(ids[i],c)||{};
+ const prefix=[ids[i].toUpperCase(),c.finish,c.hardware].join("-");
+ const out={...base};
+ for(const v of ["exterior","interior","profile","detail","packaging"]){const key=prefix+"-"+v;if(shop.photos.includes(key))out[v]="/api/photo?key="+key;}
+ return Object.keys(out).length?out:null;
+};
+const configStore="shield-product-config";
+
 let availability = Object.create(null);
 const configurations = ids.map((_,i)=>defaults(i));
+try {
+ const old=JSON.parse(localStorage.getItem(configStore)||"null");
+ if(Array.isArray(old))for(let i=0;i<4;i++){const c=normalizeLine({...old[i],model:ids[i],quantity:1});if(c)configurations[i]={...c};}
+} catch {}
 try {
   const saved = JSON.parse(sessionStorage.getItem("shield-configured"));
   bag = normalizeBag(saved) || [];
@@ -42,7 +59,8 @@ const money = (x) =>
   x === null ? t("Cere ofertă", "Get a quote") : x + t(" lei", " RON");
 const nameOf = (i) => "SHIELD " + ids[i].toUpperCase();
 const url = (page = "") => "#/" + t("ro", "en") + "/" + page;
-const total = () => bag.reduce((sum,l) => sum+l.quantity*prices[ids.indexOf(l.model)],0);
+const subtotal = () => bag.reduce((sum,l) => sum+l.quantity*prices[ids.indexOf(l.model)],0);
+const total = () => subtotal()-Math.round(subtotal()*discountPercent/100);
 const amount = () => bag.reduce((sum,l)=>sum+l.quantity,0);
 const icon = (path) =>
   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -58,6 +76,8 @@ const shipping = () =>
 const payment = () => t("Plată ramburs", "Pay on pickup");
 const benefits = () =>
   `<div class="benefits"><span>${truck}${shipping()}</span><span>${card}${payment()}</span></div>`;
+const realPhoto=(i,c=defaults(i))=>galleryFor(i,c)?.exterior;
+const listPhoto=i=>realPhoto(i)?`<img class="photo collection-real" src="${esc(realPhoto(i))}" alt="${nameOf(i)} · ORIGINAL" width="1100" height="1100" loading="lazy">`:photo(i);
 const photo = (i) =>
   `<div class="photo p${i}" role="img" aria-label="${nameOf(i)} · ${t("imagine de concept", "concept rendering")}"></div>`;
 const concept = () =>
@@ -68,6 +88,7 @@ const concept = () =>
 const nav = () =>
   [
     ["collection", t("Colecție", "Collection")],
+    ["compare",t("Compară","Compare")],
     ["design", "Design"],
     ["delivery", t("Livrare", "Delivery")],
     ["faq", t("Întrebări", "FAQ")],
@@ -81,21 +102,34 @@ function header(page) {
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
 }
 function hero() {
-  const i = cycle[slide];
-  return `<div class="visual">${photo(i)}</div>
+  const visible=cycle.filter(modelVisible);
+  slide=slide%Math.max(1,visible.length);
+  const i = visible[slide%Math.max(1,visible.length)];
+  if(i===undefined)return `<div class="copy"><h1>SHIELD</h1><p>Crafted beyond ordinary.</p></div>`;
+  return `<div class="visual">${realPhoto(i)?`<img class="hero-real" src="${esc(realPhoto(i))}" alt="${nameOf(i)}" width="1100" height="1100">`:photo(i)}</div>
  <div class="copy">
    <div class="maker">EFFORTLESS CRAFT</div>
    <p lang="en">Crafted beyond ordinary.</p>
    <h1>SHIELD</h1>
    <a class="discover" href="${url("collection")}">${t("Descoperă colecția", "Explore the collection")}${arrow}</a>
  </div>
- <div class="controls"><div class="progress"><b>0${slide + 1}</b><div>${cycle.map((_, k) => `<button data-action="slide" data-i="${k}" aria-label="${nameOf(cycle[k])}" class="${slide === k ? "current" : ""}"></button>`).join("")}</div>05</div>
+ <div class="controls"><div class="progress"><b>0${slide + 1}</b><div>${visible.map((_, k) => `<button data-action="slide" data-i="${k}" aria-label="${nameOf(visible[k])}" class="${slide === k ? "current" : ""}"></button>`).join("")}</div>${String(visible.length).padStart(2,"0")}</div>
  <a aria-live="polite" href="${url(ids[i])}">${nameOf(i)} ${icon("M5 19 19 5M6 5h13v13")}</a>
  <button class="circle prev" data-action="prev" aria-label="${t("Anterior", "Previous")}">${arrow}</button><button class="circle" data-action="next" aria-label="${t("Următor", "Next")}">${arrow}</button></div>`;
 }
 function collection() {
-  return `<section id="collection"><h2>${t("Colecția", "The collection")} <sup>05</sup></h2>
- <div class="grid">${ids.map((id, i) => `<a class="model" href="${url(id)}">${photo(i)}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`).join("")}</div><p class="note">${concept()}</p></section>`;
+  return `<section id="collection"><h2>${t("Colecția", "The collection")} </h2>
+ <div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
+}
+function compare(){
+ const items=ids.map((_,i)=>i).filter(modelVisible);
+ const rows=[[t("Preț","Price"),i=>money(prices[i])],[t("Construcție","Construction"),i=>i===4?t("La cerere","On request"):constructionOptions(i).join(" / ")],[t("Finisaj","Finish"),i=>i===4?t("La cerere","On request"):finishes.join(" / ")],[t("Tehnologie","Technology"),i=>techOptions(i).join(" / ")||"—"],[t("Personalizare","Personalisation"),i=>i===3?"2":i===4?t("La cerere","On request"):"—"]];
+ return `<section id="compare"><h2>${t("Compară colecția","Compare the collection")}</h2><div class="table-scroll"><table><thead><tr><th></th>${items.map(i=>`<th><a href="${url(ids[i])}">${ids[i].toUpperCase()}</a></th>`).join("")}</tr></thead><tbody>${rows.map(([label,fn])=>`<tr><th>${label}</th>${items.map(i=>`<td>${fn(i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
+}
+function specs(i){
+ const p=shop.products.find(p=>p.sku===ids[i].toUpperCase()),s=p?.specs||{};
+ const rows=[[t("Dimensiuni","Dimensions"),s.dimensions],[t("Greutate","Weight"),s.weight],[t("Capacitate carduri","Card capacity"),s.cards],[t("Material","Material"),s.material],[t("Origine","Origin"),s.origin],[t("Construcție","Construction"),i<4?constructionOptions(i).join(" / "):t("La cerere","On request")],[t("Tehnologie","Technology"),techOptions(i).join(" / ")]].filter(x=>x[1]);
+ return `<details class="specs"><summary>${t("Specificații tehnice","Technical specifications")}</summary><dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></details>`;
 }
 function info() {
   const qa = [
@@ -122,6 +156,7 @@ function info() {
     ],
   ];
   return `<section id="design" class="split"><div class="macro"></div><article><h2>SHIELD PRO</h2><p>${t("Rotește ușor portofelul. Pe negrul mat, lumina trece de la o fațetă la alta și desenează de fiecare dată un alt relief.", "Turn the wallet slightly. Light moves from one matte black facet to the next, revealing a different pattern with every turn.")}</p><a class="line" href="${url("pro")}">${t("Vezi modelul", "View model")} ${arrow}</a></article></section>
+ <section class="craft-editorial"><article><h2>THE DESIGN</h2><p>${t("Geometria scutului definește silueta SHIELD.","The shield geometry defines the SHIELD silhouette.")}</p></article><article><h2>THE MATERIAL</h2><p>${t("CARBON, ORIGINAL și GRANITE. Trei finisaje distincte.","CARBON, ORIGINAL and GRANITE. Three distinct finishes.")}</p></article><article><h2>THE CRAFT</h2><p>${t("Explorează configurațiile și personalizarea SIGNATURE și BESPOKE.","Explore configurations and SIGNATURE and BESPOKE personalisation.")}</p></article></section>
  <section id="delivery" class="split"><article><small>${t("Livrare în România și Europa", "Delivery in Romania and Europe")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la punctul Packeta ales, în țările disponibile în rețea.", "Collect your parcel at your chosen Packeta pickup point in supported countries.")}</p></article>
  <div id="faq">${qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
 }
@@ -145,19 +180,19 @@ function customFields(i,config){
 }
 function previewMarkup(i,config,view="exterior"){
   const key=photoKey(ids[i],config);
-  const gallery=originalFinishGallery(ids[i],config);
-  const currentView=view==="interior"?"interior":"exterior";
+  const gallery=galleryFor(i,config);
+  const currentView=gallery?.[view]?view:Object.keys(gallery||{})[0]||"exterior";
   const exact=!config.custom.length&&variantPhotos[key];
   const source=gallery?gallery[currentView]:exact;
   const label=t("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");
-  const photoLabel=gallery?(currentView==="interior"?t("Interior comun · finisaj ORIGINAL","Shared interior · ORIGINAL finish"):t("Fotografie reală · ORIGINAL · ", "Real photograph · ORIGINAL · ")+config.hardware):t("Fotografie configurație","Configuration photo");
+  const photoLabel=gallery?t("Fotografie de referință","Reference photograph")+" · "+config.finish+" · "+currentView:t("Fotografie configurație","Configuration photo");
   const spec=[i===4?null:thicknessLabel(config.construction),i===4?null:config.finish,config.hardware,technologyLabel(config.technology),...config.custom.map(v=>v.option)].filter(Boolean).join(" · ");
   return `<div class="variant-stage ${source?"has-photo":""} ${gallery?"original-gallery":""}">
-    ${source?`<img class="variant-image" src="${esc(source)}" alt="${esc(gallery?nameOf(i)+" · "+photoLabel:nameOf(i)+" · "+spec)}" width="1100" height="1100" decoding="async">`:""}
+    ${source?`<img tabindex="0" role="button" class="variant-image" src="${esc(source)}" alt="${esc(gallery?nameOf(i)+" · "+photoLabel:nameOf(i)+" · "+spec)}" width="1100" height="1100" decoding="async">`:""}
     <div class="variant-illustration ${config.finish.toLowerCase()} ${config.hardware.toLowerCase()} ${config.construction.toLowerCase()}" role="img" aria-label="${esc(nameOf(i)+" · "+spec+" · "+label)}">
       <div class="variant-shadow"></div><div class="wallet-side"></div><div class="wallet-face"><i class="wallet-snap top"></i><i class="wallet-snap bottom"></i></div>
     </div>
-    ${gallery?`<div class="gallery-controls" role="group" aria-label="${t("Fotografii produs","Product photographs")}">${["exterior","interior"].map(v=>`<button type="button" data-action="gallery-view" data-i="${i}" data-view="${v}" aria-pressed="${v===currentView}">${v==="exterior"?t("Exterior","Exterior"):t("Interior","Interior")}</button>`).join("")}</div>`:""}
+    ${gallery?`<div class="gallery-controls" role="group" aria-label="${t("Fotografii produs","Product photographs")}">${Object.keys(gallery).map(v=>`<button type="button" data-action="gallery-view" data-i="${i}" data-view="${v}" aria-pressed="${v===currentView}"><img src="${esc(gallery[v])}" alt="" loading="lazy" width="64" height="64"><span>${({exterior:t("Exterior","Exterior"),interior:t("Interior","Interior"),profile:t("Profil","Profile"),detail:t("Detaliu","Detail"),packaging:t("Ambalaj","Packaging")})[v]}</span></button>`).join("")}</div>`:""}
     <div class="variant-caption"><span>${source?photoLabel:label}</span><strong>${esc(spec)}</strong></div>
   </div>`;
 }
@@ -169,29 +204,31 @@ function updatePreview(i,view="exterior",focus=false){
   if(focus)el.querySelector(".gallery-controls button[aria-pressed=true]")?.focus({preventScroll:true});
 }
 function bagPhoto(line){
-  const gallery=originalFinishGallery(line.model,line);
-  return gallery?`<img class="photo cart-original" src="${esc(gallery.exterior)}" width="1100" height="1100" alt="${esc(nameOf(ids.indexOf(line.model))+" · ORIGINAL · "+line.hardware)}" loading="lazy">`:photo(ids.indexOf(line.model));
+  const gallery=galleryFor(ids.indexOf(line.model),line);
+  return gallery?.exterior?`<img class="photo cart-original" src="${esc(gallery.exterior)}" width="1100" height="1100" alt="${esc(nameOf(ids.indexOf(line.model))+" · ORIGINAL · "+line.hardware)}" loading="lazy">`:photo(ids.indexOf(line.model));
 }
 function product(i) {
   const config=configurations[i];
   const standard=i<4;
+  if(!modelVisible(i))return `<section><h1>${nameOf(i)}</h1><p>${t("Momentan indisponibil","Currently unavailable")}</p><a href="${url("collection")}">${t("Colecție","Collection")}</a></section>`;
   return `<section class="split product configured-product">
    <div class="product-gallery"><div id="variant-preview">${previewMarkup(i,config)}</div>
-     <details class="reference-photo"><summary>${t("Imagine de concept a modelului","Model concept image")}</summary>${photo(i)}<p class="note">${concept()}</p></details>
+     ${galleryFor(i,config)?"":`<details class="reference-photo"><summary>${t("Imagine de concept a modelului","Model concept image")}</summary>${photo(i)}<p class="note">${concept()}</p></details>`}
    </div>
    <article><a class="back" href="${url("collection")}">← ${t("Colecție","Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1>
    ${standard?`<h3 class="configured-price">${money(prices[i])}</h3>`:`<p>${t("Personalizare integrală, realizată pe bază de ofertă individuală.","Fully personalised, made to an individual quote.")}</p>`}
    ${deliveryInfo(i)}
+   ${esc(shop.products.find(p=>p.sku===ids[i].toUpperCase())?.specs?.[en?"descriptionEn":"descriptionRo"]||"")}
    <div class="configurator" data-model="${i}" aria-label="${t("Configurează portofelul","Configure your wallet")}">
    ${standard?optionGroup("construction",t("Construcție","Construction"),constructionOptions(i),config.construction,thicknessLabel)+optionGroup("finish",t("Finisaj","Surface finish"),finishes,config.finish):""}
    ${optionGroup("hardware",t("Finisaj capse","Hardware finish"),hardwareFinishes,config.hardware)}
    ${techOptions(i).length?optionGroup("technology",t("Tehnologie · o singură opțiune","Technology · choose one"),techOptions(i),config.technology,technologyLabel):""}
    ${i>=3?customFields(i,config):""}
    <p class="config-hint"><button type="button" class="view-preview" data-action="preview-scroll">${t("Vezi previzualizarea","View preview")} ↑</button></p>
-   <p class="config-error" id="config-error" role="alert"></p>
+   <p class="config-error" id="config-error" role="alert">${variantAllowed(i,config)?"":t("Această combinație este indisponibilă.","This combination is unavailable.")}</p>
    </div>
    ${standard?`<button class="cta" data-action="add" data-i="${i}">${t("Comandă","Order now")}${arrow}</button>${benefits()}`:`<button class="cta" data-action="quote" data-i="4">${money(null)}${arrow}</button>`}
-   <p class="product-legal"><a href="/legal.html${url("notice")}">${t("Garanție legală de conformitate","Statutory guarantee of conformity")}</a></p>
+   ${specs(i)}<div class="mobile-buy"><strong>${money(prices[i])}</strong><button class="cta" data-action="${standard?"add":"quote"}" data-i="${i}">${standard?t("Comandă","Order now"):money(null)}</button></div><p class="product-legal"><a href="/legal.html${url("notice")}">${t("Garanție legală de conformitate","Statutory guarantee of conformity")}</a></p>
    </article></section>`;
 }
 function syncCustom(i,container){
@@ -215,7 +252,9 @@ document.addEventListener("change",e=>{
   }else if(["construction","finish","hardware","technology"].includes(input.name))c[input.name]=input.value;
   else return;
   $("#config-error").textContent="";
+  try{localStorage.setItem(configStore,JSON.stringify(configurations));}catch{}
   updatePreview(i);
+  if(!variantAllowed(i,c))$("#config-error").textContent=t("Această combinație este indisponibilă.","This combination is unavailable.");
 });
 function legalLinks() {
   const links = [
@@ -242,18 +281,19 @@ function render() {
   $("#site").innerHTML =
     header(page) +
     "<main>" +
-    (i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
-    collection() +
+    (page==="authenticity"?`<section><h1>${t("Verifică autenticitatea","Verify authenticity")}</h1><form id="certificate-form"><label>${t("Cod certificat","Certificate code")}<input name="code" maxlength="36" required></label><button class="cta">${t("Verifică","Verify")}</button></form><p id="certificate-result" role="status"></p></section>`:i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
+    collection() + compare() +
     info() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
-    '<span>© Effortless Craft</span><a href="' +
+    `<a href="${url("authenticity")}">${t("Autenticitate","Authenticity")}</a>`+(shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><a href="' +
     url() +
     '">↑ ' +
     t("Acasă", "Home") +
     "</a></footer>";
-  if(i>=0)updatePreview(i);
-  if (["collection", "design", "delivery", "faq"].includes(page))
+  if(i>=0&&modelVisible(i))updatePreview(i);
+  const cf=$("#certificate-form");if(cf)cf.onsubmit=async e=>{e.preventDefault();const out=$("#certificate-result");try{const r=await fetch("/api/certificate?code="+encodeURIComponent(cf.code.value.trim()));if(!r.ok)throw Error();const d=await r.json();out.textContent="SHIELD "+d.sku+" · "+d.serial+" · "+d.issued;}catch{out.textContent=t("Certificat negăsit.","Certificate not found.");}};
+  if (["collection", "compare", "design", "delivery", "faq"].includes(page))
     $("#" + page).scrollIntoView();
   else window.scrollTo(0, 0);
 }
@@ -331,7 +371,7 @@ function viewBag() {
       : bag
           .map((l,i)=>`<div class="row configured-row">${bagPhoto(l)}<div><b>${nameOf(ids.indexOf(l.model))}</b><p class="cart-config">${esc(configurationSummary(l))}</p>${deliveryInfo(ids.indexOf(l.model))}<div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
           .join("") +
-          `<p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>
+          `<p>${shipping()} · ${payment()}</p><div class="discount-row"><label>${t("Cod de reducere","Discount code")}<input id="discount-code" maxlength="24" value="${esc(discountCode)}"></label><button data-action="discount">${t("Aplică","Apply")}</button></div><p id="discount-status" role="status">${discountPercent?discountPercent+"%":""}</p><h3>Total &nbsp; ${money(total())}</h3>
  <button class="cta" data-action="checkout">${t("Finalizează comanda", "Checkout")}${arrow}</button>${more}`,
   );
 }
@@ -355,11 +395,12 @@ function checkout(quote) {
      ? `<p>${t("Te contactăm pentru stabilirea detaliilor și a ofertei.","We contact you to agree the details and quote.")}</p>`
      : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
+ ${!quote&&shop.settings.gift?`<label class="gift-choice"><input type="checkbox" name="gift" value="yes">${t("Solicit ambalaj cadou (confirmat ulterior)","Request gift packaging (confirmed later)")}</label>`:""}
  <p class="checkout-legal"><a href="/legal.html${url("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="/legal.html${url("notice")}" target="_blank" rel="noopener">${t("Garanția legală","Legal guarantee")}</a></p>
  <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
   );
-  const form = $("form");
+  const form = modal.querySelector("form");
   let selectedLocker = null;
   if (!quote) {
     const picker = form.querySelector("#lockerPicker");
@@ -380,7 +421,7 @@ function checkout(quote) {
     e.preventDefault();
     if (busy) return;
     const data = Object.fromEntries(new FormData(form));
-    const error = $("[role=alert]");
+    const error = form.querySelector("[role=alert]");
     if (
       !/^\+[1-9]\d{6,14}$/.test(data.phone.replace(/[ ()-]/g, "").replace(/^0(?=[67]\d{8}$)/, "+40")) ||
       Object.values(data).some((v) => v.trim().length < 2)
@@ -420,6 +461,7 @@ function checkout(quote) {
           items: quote ? null : bag,
           ...(quote ? {quoteHardware:configurations[4].hardware,quoteCustom:configurations[4].custom} : {}),
           ...data,
+          gift:data.gift==="yes", discount:discountCode,expectedTotal:quote?undefined:total(),
           ...(selectedLocker ? { pickup: selectedLocker } : {}),
         }),
         signal: AbortSignal.timeout(15000),
@@ -463,12 +505,12 @@ document.addEventListener("click", (e) => {
       slide =
         action === "slide"
           ? Number(i)
-          : (slide + (action === "next" ? 1 : 4)) % 5;
+          : (slide + (action === "next" ? 1 : Math.max(1,cycle.filter(modelVisible).length)-1)) % Math.max(1,cycle.filter(modelVisible).length);
       $(".hero").innerHTML = hero();
       break;
     case "gallery-view": {
       const n=Number(i),config=configurations[n];
-      if(config&&originalFinishGallery(ids[n],config)&&["exterior","interior"].includes(button.dataset.view))updatePreview(n,button.dataset.view,true);
+      if(config&&galleryFor(n,config)?.[button.dataset.view])updatePreview(n,button.dataset.view,true);
       break;
     }
     case "preview-scroll":
@@ -477,6 +519,7 @@ document.addEventListener("click", (e) => {
     case "add": {
       const n=Number(i),config=configurations[n];
       if(!config||n>3)break;
+      if(!variantAllowed(n,config)){ $("#config-error").textContent=t("Această configurație este indisponibilă.","This configuration is unavailable.");return;}
       const line=normalizeLine({...config,model:ids[n],quantity:1});
       if(!line){$("#config-error").textContent=t("Verifică opțiunile selectate.","Check the selected options.");break;}
       if(bag.filter(x=>x.model===line.model).reduce((sum,x)=>sum+x.quantity,0)>=10){$("#config-error").textContent=t("Maximum 10 bucăți per model.","Maximum 10 items per model.");break;}
@@ -494,8 +537,14 @@ document.addEventListener("click", (e) => {
     case "bag":
       viewBag();
       break;
+    case "discount": {
+      const field=modal.querySelector("#discount-code"),status=modal.querySelector("#discount-status"),code=field.value.trim().toUpperCase();
+      if(!code){discountCode="";discountPercent=0;viewBag();break;}
+      fetch("/api/discount?code="+encodeURIComponent(code)).then(async r=>{if(!r.ok)throw Error();const d=await r.json();discountCode=code;discountPercent=d.percent;viewBag();}).catch(()=>status.textContent=t("Cod nevalid.","Invalid code."));break;
+    }
     case "checkout":
     case "quote":
+      if(action==="quote"&&!modelVisible(4))return;
       if(action==="quote"||bag.length)checkout(action === "quote");
       break;
   }
@@ -505,8 +554,15 @@ modal.oncancel = (e) => {
 };
 modal.addEventListener("close", closeLockerPicker);
 window.addEventListener("hashchange", render);
+async function loadShop(){
+ try{const r=await fetch("/api/shop",{cache:"no-store"});if(!r.ok)return;const next=await r.json();if(!Array.isArray(next.products))return;shop=next;prices=ids.map((id,i)=>shop.products.find(p=>p.sku===id.toUpperCase())?.price??defaultPrices[i]);if(!modal.open)render();refreshDelivery();}catch{}
+}
+document.addEventListener("click",e=>{const img=e.target.closest("#variant-preview .variant-image");if(img)show(t("Fotografie produs","Product photograph"),`<img class="zoom-photo" src="${esc(img.getAttribute("src"))}" alt="${esc(img.alt)}">`);});
+document.addEventListener("keydown",e=>{if(e.target.matches?.("#variant-preview .variant-image")&&["Enter"," "].includes(e.key)){e.preventDefault();e.target.click();}});
+let swipe=null;document.addEventListener("touchstart",e=>{if(e.target.closest("#variant-preview"))swipe={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+document.addEventListener("touchend",e=>{if(!swipe)return;const dx=e.changedTouches[0].clientX-swipe.x,dy=e.changedTouches[0].clientY-swipe.y;swipe=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy))return;const buttons=[...document.querySelectorAll(".gallery-controls button")],index=buttons.findIndex(b=>b.getAttribute("aria-pressed")==="true");if(buttons.length>1)buttons[(index+(dx<0?1:buttons.length-1))%buttons.length].click();},{passive:true});
 render();
-refreshDelivery();
+refreshDelivery();loadShop();
 window.addEventListener("focus",refreshDelivery);
 if (location.protocol !== "file:")
   fetch("/api/status", { cache: "no-store" })
@@ -515,5 +571,6 @@ if (location.protocol !== "file:")
       live = data.live === true;
     })
     .catch(() => {});
+
 
 

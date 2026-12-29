@@ -1,3 +1,4 @@
+import {commerce,publicPhoto,certificate,discount,variantKey} from "./commerce.mjs";
 import {inventory} from "./inventory.mjs";
 import { admin } from "./admin.mjs";
 import {modelIds,modelPrices,hardwareFinishes,normalizeBag,normalizeCustom,personalisations} from "./public/configuration.mjs";
@@ -71,6 +72,10 @@ export default {
       return admin(request, env);
     const live = !!env.DB && env.ORDERS_ENABLED === "true";
     if (url.pathname === "/api/status") return reply({ live });
+    if(url.pathname==="/api/shop"&&request.method==="GET"){try{const shop=await commerce(env.DB);return reply({...shop,variants:shop.variants.map(({key,stock,hidden})=>({key,available:stock>0,hidden}))});}catch{return reply({error:"unavailable"},503);}}
+    if(url.pathname==="/api/photo"&&request.method==="GET")return publicPhoto(env.DB,url.searchParams.get("key"));
+    if(url.pathname==="/api/certificate"&&request.method==="GET"){const result=await certificate(env.DB,url.searchParams.get("code"));return reply(result||{},result?200:404);}
+    if(url.pathname==="/api/discount"&&request.method==="GET"){const result=await discount(env.DB,url.searchParams.get("code"));return reply(result||{},result?200:404);}
     if (url.pathname === "/api/catalog") {
       if(request.method!=="GET")return reply({},405);
       try { return reply({products:(await inventory(env.DB)).map(({sku,mode})=>({sku,mode}))}); }
@@ -90,7 +95,7 @@ export default {
       return reply({}, 415);
     if (!request.body || Number(request.headers.get("Content-Length")) > 25000)
       return invalid();
-    let values;
+    let values, payload;
     try {
       const reader = request.body.getReader(),
         decoder = new TextDecoder();
@@ -106,11 +111,34 @@ export default {
         }
         data += decoder.decode(value, { stream: true });
       }
-      values = parse(JSON.parse(data + decoder.decode()));
+      payload=JSON.parse(data + decoder.decode());
+      values = parse(payload);
     } catch {
       return invalid();
     }
     if (!values) return invalid();
+    try{
+      const shop=await commerce(env.DB,true);
+      const d=JSON.parse(values[6]);
+      if(values[1]==="quote"){if(shop.products.find(p=>p.sku==="BESPOKE").hidden)return invalid();}
+      else{
+       let subtotal=0,cost=0,costKnown=true;const counts={};
+       for(const item of d.items){
+        const p=shop.products.find(p=>p.sku===item.model);
+        const key=variantKey(item),v=shop.variants.find(x=>x.key===key);
+        counts[key]=(counts[key]||0)+item.quantity;
+        if(!p||p.hidden||v?.hidden||(v&&counts[key]>v.stock))return reply({error:"stock"},409);
+        item.price=p.price;subtotal+=item.quantity*p.price;
+        if(p.cost===null)costKnown=false;else cost+=item.quantity*p.cost;
+       }
+       let percent=0;const code=typeof payload.discount==="string"?payload.discount:"";
+       if(code){const r=await discount(env.DB,code);if(!r)return invalid();percent=r.percent;}
+       const reduction=Math.round(subtotal*percent/100);values[7]=subtotal-reduction;
+       Object.assign(d,{subtotal,discount:reduction,discountCode:code,gift:shop.settings.gift&&payload.gift===true,cost:costKnown?cost:null});
+       if(payload.expectedTotal!==undefined&&payload.expectedTotal!==values[7])return reply({error:"price_changed"},409);
+      }
+      values[6]=JSON.stringify(d);
+    }catch{return reply({error:"unavailable"},503);}
     if (values[1] === "order") {
       const d = JSON.parse(values[6]);
       try {
@@ -151,3 +179,4 @@ export default {
     }
   },
 };
+
