@@ -28,8 +28,8 @@ const env = {
 assert.equal(normalizeLine({model:"air",quantity:1,...defaults(0),construction:"SLIM"}).construction,"FLEX");
 assert.equal(normalizeLine({model:"pro",quantity:1,...defaults(2),construction:"SOLID"}).construction,"RIGID");
 assert.equal(normalizeLine({model:"pro",quantity:1,...defaults(2),construction:"FLEX"}),null);
-assert.equal(photoKey("air",defaults(0)),"air-flex-original-steel-none");
-assert.equal(photoKey("pro",defaults(2)),"pro-rigid-original-steel-nfc");
+assert.equal(photoKey("air",defaults(0)),"air-flex-carbon-steel-none");
+assert.equal(photoKey("pro",defaults(2)),"pro-rigid-carbon-steel-nfc");
 const origin = "https://example.test";
 const order = {
   id: crypto.randomUUID(),

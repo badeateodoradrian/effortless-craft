@@ -1,7 +1,7 @@
 export const modelIds = Object.freeze(["air","core","pro","signature","bespoke"]);
 export const modelPrices = Object.freeze([69,99,149,249,null]);
 export const finishes = Object.freeze(["CARBON","ORIGINAL","GRANITE"]);
-export const hardwareFinishes = Object.freeze(["BRONZE","NICKEL","STEEL"]);
+export const hardwareFinishes = Object.freeze(["STEEL","NICKEL","BRONZE"]);
 export const personalisations = Object.freeze(["COLOUR","PATTERN","SIGNATURE","CONTRAST","EDGE","CUTOUT","LOGO"]);
 export const deliveryModes = Object.freeze(["in_stock","made_to_order","preorder"]);
 export const techOptions = i => i===2 || i===3 ? ["NFC","RFID"] : [];
@@ -9,7 +9,7 @@ export const constructionOptions = i => i===0 || i===1 ? ["FLEX","RIGID"] : ["RI
 // Accept legacy variant identifiers from saved carts, but always store the new names.
 export const normalizeConstruction = value => value==="SLIM"?"FLEX":value==="SOLID"?"RIGID":value;
 export function defaults(i) {
-  return {construction:constructionOptions(i)[0],finish:"ORIGINAL",hardware:"STEEL",technology:techOptions(i)[0] || null,custom:[]};
+  return {construction:constructionOptions(i)[0],finish:"CARBON",hardware:"STEEL",technology:techOptions(i)[0] || null,custom:[]};
 }
 export function normalizeCustom(raw,max){
   if(!Array.isArray(raw)||raw.length>max)return null;
@@ -47,3 +47,4 @@ export function lineKey(line){
 export function photoKey(model,config){
   return [model,normalizeConstruction(config.construction),config.finish,config.hardware,config.technology||"NONE"].join("-").toLowerCase();
 }
+

@@ -20,7 +20,7 @@ const galleryFor=(i,c)=>{
  for(const v of ["exterior","interior","profile","detail","packaging"]){const key=prefix+"-"+v;if(shop.photos.includes(key))out[v]="/api/photo?key="+key;}
  return Object.keys(out).length?out:null;
 };
-const configStore="shield-product-config";
+const configStore="shield-product-config-carbon-v1";
 
 let availability = Object.create(null);
 const configurations = ids.map((_,i)=>defaults(i));
@@ -77,7 +77,7 @@ const payment = () => t("Plată ramburs", "Pay on pickup");
 const benefits = () =>
   `<div class="benefits"><span>${truck}${shipping()}</span><span>${card}${payment()}</span></div>`;
 const realPhoto=(i,c=defaults(i))=>i===4?undefined:galleryFor(i,c)?.exterior;
-const listPhoto=i=>realPhoto(i)?`<img class="photo collection-real" src="${esc(realPhoto(i))}" alt="${nameOf(i)} · ORIGINAL" width="1100" height="1100" loading="lazy">`:photo(i);
+const listPhoto=i=>realPhoto(i)?`<img class="photo collection-real" src="${esc(realPhoto(i))}" alt="${nameOf(i)} · ${defaults(i).finish} · ${defaults(i).hardware}" width="1100" height="1100" loading="lazy">`:photo(i);
 const bespokeSilhouette=()=>`<div class="photo bespoke-silhouette" role="img" aria-label="${t("SHIELD BESPOKE · Siluetă de scut cu semnul întrebării","SHIELD BESPOKE · Shield silhouette with a question mark")}" style="display:grid;place-items:center;container-type:inline-size;background:radial-gradient(ellipse at 50% 43%,#3a3a39 0%,#1a1a1a 52%,#090909 100%);overflow:hidden"><div aria-hidden="true" style="position:relative;width:53%;aspect-ratio:0.76;filter:drop-shadow(0 13px 15px #000b);display:grid;place-items:center"><div style="position:absolute;inset:0;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#777 0%,#353535 22%,#171717 70%,#555 100%)"></div><div style="position:absolute;inset:2px;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#171717,#080808 58%,#121212)"></div><span style="position:relative;color:#e5e2dc;font-size:clamp(28px,24cqw,170px);font-weight:500;line-height:1;text-shadow:0 3px 14px #000">?</span></div></div>`;
 const photo = (i) => i===4?bespokeSilhouette():
   `<div class="photo p${i}" role="img" aria-label="${nameOf(i)} · ${t("imagine de concept", "concept rendering")}"></div>`;

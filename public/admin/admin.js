@@ -153,7 +153,7 @@ function products() {
   return `<h2>Produse și stocuri</h2><p>Setează cantitatea și durata de livrare afișată în magazin pentru fiecare model. Stocul este gestionat manual.</p><div class="grid">${data.products.map(p=>`<article><h2>SHIELD ${esc(p.sku)}</h2><p>${p.price==null?"Cere ofertă":money(p.price)}</p><form data-sku="${esc(p.sku)}"><label>Bucăți în stoc<input name="stock" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${esc(p.stock)}" required></label><label>Durata de livrare<select name="mode" required>${options(deliveryModes,p.mode)}</select></label><button class="primary">Salvează</button><p role="status"></p></form></article>`).join("")}</div>`;
 }
 const skuList=["AIR","CORE","PRO","SIGNATURE","BESPOKE"];
-const finishList=["CARBON","ORIGINAL","GRANITE"],hardwareList=["BRONZE","NICKEL","STEEL"];
+const finishList=["CARBON","ORIGINAL","GRANITE"],hardwareList=["STEEL","NICKEL","BRONZE"];
 const selectValues=(values,name)=>`<select name="${name}">${values.map(v=>`<option value="${v}">${v}</option>`).join("")}</select>`;
 function shopEditor(){
  const shop=data.shop||{products:[],variants:[],photos:[],settings:{},discounts:[],certificates:[]};
