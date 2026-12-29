@@ -1,5 +1,5 @@
 import {modelIds as ids,modelPrices as prices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
-import {variantPhotos} from "./variants/photos.mjs";
+import {variantPhotos,originalFinishGallery} from "./variants/photos.mjs";
 "use strict";
 const $ = (s) => document.querySelector(s);
 const modal = $("dialog");
@@ -143,24 +143,34 @@ function customFields(i,config){
   <div class="config-options custom-options">${personalisations.map(option=>`<label class="config-choice"><input type="checkbox" name="custom-option" value="${option}" ${config.custom.some(c=>c.option===option)?"checked":config.custom.length>=max?"disabled":""}><span title="${personalLabel(option)}">${option==="CUTOUT"?t("CUTOUT / RECESS · decupare / adâncitură","CUTOUT / RECESS"):option}</span></label>`).join("")}</div>
   <p class="config-hint">${i===3?t("Alege maximum două opțiuni incluse în preț. Te contactăm pentru detalii.","Choose up to two options included in the price. We contact you for details."):t("Selectează opțiunile dorite. Te contactăm pentru ofertă și detalii.","Select the options you want. We contact you to agree the quote and details.")}</p></fieldset>`;
 }
-function previewMarkup(i,config){
+function previewMarkup(i,config,view="exterior"){
   const key=photoKey(ids[i],config);
-  const source=!config.custom.length && variantPhotos[key];
+  const gallery=originalFinishGallery(ids[i],config);
+  const currentView=view==="interior"?"interior":"exterior";
+  const exact=!config.custom.length&&variantPhotos[key];
+  const source=gallery?gallery[currentView]:exact;
   const label=t("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");
+  const photoLabel=gallery?(currentView==="interior"?t("Interior comun · finisaj ORIGINAL","Shared interior · ORIGINAL finish"):t("Fotografie reală · ORIGINAL · ", "Real photograph · ORIGINAL · ")+config.hardware):t("Fotografie configurație","Configuration photo");
   const spec=[i===4?null:thicknessLabel(config.construction),i===4?null:config.finish,config.hardware,technologyLabel(config.technology),...config.custom.map(v=>v.option)].filter(Boolean).join(" · ");
-  return `<div class="variant-stage ${source?"has-photo":""}">
-    ${source?`<img class="variant-image" src="${esc(source)}" alt="${esc(nameOf(i)+" · "+spec)}" width="900" height="900">`:""}
+  return `<div class="variant-stage ${source?"has-photo":""} ${gallery?"original-gallery":""}">
+    ${source?`<img class="variant-image" src="${esc(source)}" alt="${esc(gallery?nameOf(i)+" · "+photoLabel:nameOf(i)+" · "+spec)}" width="1100" height="1100" decoding="async">`:""}
     <div class="variant-illustration ${config.finish.toLowerCase()} ${config.hardware.toLowerCase()} ${config.construction.toLowerCase()}" role="img" aria-label="${esc(nameOf(i)+" · "+spec+" · "+label)}">
       <div class="variant-shadow"></div><div class="wallet-side"></div><div class="wallet-face"><i class="wallet-snap top"></i><i class="wallet-snap bottom"></i></div>
     </div>
-    <div class="variant-caption"><span>${source?t("Fotografie configurație","Configuration photo"):label}</span><strong>${esc(spec)}</strong></div>
+    ${gallery?`<div class="gallery-controls" role="group" aria-label="${t("Fotografii produs","Product photographs")}">${["exterior","interior"].map(v=>`<button type="button" data-action="gallery-view" data-i="${i}" data-view="${v}" aria-pressed="${v===currentView}">${v==="exterior"?t("Exterior","Exterior"):t("Interior","Interior")}</button>`).join("")}</div>`:""}
+    <div class="variant-caption"><span>${source?photoLabel:label}</span><strong>${esc(spec)}</strong></div>
   </div>`;
 }
-function updatePreview(i){
+function updatePreview(i,view="exterior",focus=false){
   const el=$("#variant-preview"); if(!el)return;
-  el.innerHTML=previewMarkup(i,configurations[i]);
+  el.innerHTML=previewMarkup(i,configurations[i],view);
   const img=el.querySelector(".variant-image");
   if(img) {const fallback=()=>{const stage=img.parentElement;if(!stage)return;stage.classList.remove("has-photo");stage.querySelector(".variant-caption span").textContent=t("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");};img.addEventListener("error",fallback,{once:true});if(img.complete&&!img.naturalWidth)fallback();}
+  if(focus)el.querySelector(".gallery-controls button[aria-pressed=true]")?.focus({preventScroll:true});
+}
+function bagPhoto(line){
+  const gallery=originalFinishGallery(line.model,line);
+  return gallery?`<img class="photo cart-original" src="${esc(gallery.exterior)}" width="1100" height="1100" alt="${esc(nameOf(ids.indexOf(line.model))+" · ORIGINAL · "+line.hardware)}" loading="lazy">`:photo(ids.indexOf(line.model));
 }
 function product(i) {
   const config=configurations[i];
@@ -319,7 +329,7 @@ function viewBag() {
     !amount()
       ? `<p>${t("Coșul este gol.", "Your bag is empty.")}</p>${more}`
       : bag
-          .map((l,i)=>`<div class="row configured-row">${photo(ids.indexOf(l.model))}<div><b>${nameOf(ids.indexOf(l.model))}</b><p class="cart-config">${esc(configurationSummary(l))}</p>${deliveryInfo(ids.indexOf(l.model))}<div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
+          .map((l,i)=>`<div class="row configured-row">${bagPhoto(l)}<div><b>${nameOf(ids.indexOf(l.model))}</b><p class="cart-config">${esc(configurationSummary(l))}</p>${deliveryInfo(ids.indexOf(l.model))}<div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
           .join("") +
           `<p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>
  <button class="cta" data-action="checkout">${t("Finalizează comanda", "Checkout")}${arrow}</button>${more}`,
@@ -456,6 +466,11 @@ document.addEventListener("click", (e) => {
           : (slide + (action === "next" ? 1 : 4)) % 5;
       $(".hero").innerHTML = hero();
       break;
+    case "gallery-view": {
+      const n=Number(i),config=configurations[n];
+      if(config&&originalFinishGallery(ids[n],config)&&["exterior","interior"].includes(button.dataset.view))updatePreview(n,button.dataset.view,true);
+      break;
+    }
     case "preview-scroll":
       $("#variant-preview")?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
       break;
@@ -500,4 +515,5 @@ if (location.protocol !== "file:")
       live = data.live === true;
     })
     .catch(() => {});
+
 
