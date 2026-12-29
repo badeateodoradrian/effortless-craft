@@ -1,4 +1,4 @@
-import {rewardsList,reviewReward} from "./rewards.mjs";
+import {rewardsList,reviewReward,rewardDestination,saveRewardDestination,rewardMessage} from "./rewards.mjs";
 import {commerce,saveCommerce,ensureCommerce} from "./commerce.mjs";
 import {inventory,saveInventory} from "./inventory.mjs";
 const statuses = [
@@ -159,8 +159,9 @@ export async function admin(req, env) {
     if (!(await authorised(req, secret))) return json({ error: "auth" }, 401);
     if (path === "/admin/api/logout" && method === "POST")
       return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
-    if(path==="/admin/api/rewards"&&method==="GET")return json({requests:await rewardsList(env.DB)});
-    if(path==="/admin/api/rewards"&&method==="POST"){const ok=await reviewReward(env.DB,await body(req));return json({ok},ok?200:409);}
+    if(path==="/admin/api/rewards"&&method==="GET")return json({requests:await rewardsList(env.DB),destination:await rewardDestination(env.DB)});
+    if(path==="/admin/api/rewards/feedback"&&method==="GET"){const result=await rewardMessage(env.DB,new URL(req.url).searchParams.get("id"));return json(result||{},result?200:404);}
+    if(path==="/admin/api/rewards"&&method==="POST"){const d=await body(req);const ok=d?.action==="destination"?await saveRewardDestination(env.DB,d):await reviewReward(env.DB,d);return json({ok},ok?200:409);}
     if (path === "/admin/api/dashboard" && method === "GET") {
       const [orders, products, stats, customers, shop] = await Promise.all([
         env.DB.prepare(
