@@ -124,12 +124,12 @@ function collection() {
 }
 function compare(){
  const items=ids.map((_,i)=>i).filter(modelVisible);
- const rows=[[t("Preț","Price"),i=>money(prices[i])],[t("Construcție","Construction"),i=>i===4?t("La cerere","On request"):constructionOptions(i).join(" / ")],[t("Finisaj","Finish"),i=>i===4?t("La cerere","On request"):finishes.join(" / ")],[t("Tehnologie","Technology"),i=>techOptions(i).join(" / ")||"—"],[t("Personalizare","Personalisation"),i=>i===3?"2":i===4?t("La cerere","On request"):"—"]];
+ const rows=[[t("Preț","Price"),i=>money(prices[i])],[t("Construcție","Construction"),i=>i===4?t("La cerere","On request"):constructionOptions(i).join(" / ")],[t("Finisaj","Finish"),i=>i===4?t("La cerere","On request"):finishes.join(" / ")],[t("Tehnologie","Technology"),i=>i===4?"NFC / RFID":techOptions(i).join(" / ")||"—"],[t("Personalizare","Personalisation"),i=>i===3?"2":i===4?t("Completă","Full"):"—"]];
  return `<section id="compare"><h2>${t("Compară colecția","Compare the collection")}</h2><div class="table-scroll"><table><thead><tr><th></th>${items.map(i=>`<th><a href="${url(ids[i])}">${ids[i].toUpperCase()}</a></th>`).join("")}</tr></thead><tbody>${rows.map(([label,fn])=>`<tr><th>${label}</th>${items.map(i=>`<td>${fn(i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
 }
 function specs(i){
  const p=shop.products.find(p=>p.sku===ids[i].toUpperCase()),s=p?.specs||{};
- const rows=[[t("Dimensiuni","Dimensions"),s.dimensions],[t("Greutate","Weight"),s.weight],[t("Capacitate carduri","Card capacity"),s.cards],[t("Material","Material"),s.material],[t("Origine","Origin"),s.origin],[t("Construcție","Construction"),i<4?constructionOptions(i).join(" / "):t("La cerere","On request")],[t("Tehnologie","Technology"),techOptions(i).join(" / ")]].filter(x=>x[1]);
+ const rows=[[t("Dimensiuni","Dimensions"),s.dimensions],[t("Greutate","Weight"),s.weight],[t("Capacitate carduri","Card capacity"),s.cards],[t("Material","Material"),s.material],[t("Origine","Origin"),s.origin],[t("Construcție","Construction"),i<4?constructionOptions(i).join(" / "):t("La cerere","On request")],[t("Tehnologie","Technology"),i===4?"NFC / RFID":techOptions(i).join(" / ")]].filter(x=>x[1]);
  return `<details class="specs"><summary>${t("Specificații tehnice","Technical specifications")}</summary><dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></details>`;
 }
 function info() {
