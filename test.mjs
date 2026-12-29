@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import worker from "./worker.mjs";
-import {defaults,modelIds} from "./public/configuration.mjs";
+import {defaults,modelIds,normalizeLine,photoKey} from "./public/configuration.mjs";
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("schema.sql", "utf8"));
 const env = {
@@ -23,6 +23,11 @@ const env = {
     },
   },
 };
+assert.equal(normalizeLine({model:"air",quantity:1,...defaults(0),construction:"SLIM"}).construction,"FLEX");
+assert.equal(normalizeLine({model:"pro",quantity:1,...defaults(2),construction:"SOLID"}).construction,"RIGID");
+assert.equal(normalizeLine({model:"pro",quantity:1,...defaults(2),construction:"FLEX"}),null);
+assert.equal(photoKey("air",defaults(0)),"air-flex-original-steel-none");
+assert.equal(photoKey("pro",defaults(2)),"pro-rigid-original-steel-nfc");
 const origin = "https://example.test";
 const order = {
   id: crypto.randomUUID(),
@@ -53,7 +58,7 @@ const signature={model:"signature",quantity:1,...defaults(3),finish:"GRANITE",ha
 assert.equal((await check({id:configOrder,items:[signature]},201)).total,249);
 const saved=JSON.parse(db.prepare("SELECT details FROM orders WHERE id=?").get(configOrder).details);
 assert.equal(saved.items[0].hardware,"BRONZE");assert.equal(saved.items[0].technology,"RFID");assert.equal(saved.items[0].custom.length,2);assert.deepEqual(saved.items[0].custom,[{option:"EDGE"},{option:"LOGO"}]);
-for(const bad of [{...signature,construction:"SLIM"},{...signature,technology:["NFC","RFID"]},{...signature,hardware:"GOLD"},{...signature,custom:[...signature.custom,{option:"RELIEF",detail:"Logo"}]},{...signature,custom:[{option:"RELIEF"}]},{...signature,model:"air"},{...signature,quantity:11}])await check({id:crypto.randomUUID(),items:[bad]},400);
+for(const bad of [{...signature,construction:"FLEX"},{...signature,technology:["NFC","RFID"]},{...signature,hardware:"GOLD"},{...signature,custom:[...signature.custom,{option:"RELIEF",detail:"Logo"}]},{...signature,custom:[{option:"RELIEF"}]},{...signature,model:"air"},{...signature,quantity:11}])await check({id:crypto.randomUUID(),items:[bad]},400);
 await check({id:crypto.randomUUID(),items:[{...signature,quantity:6},{...signature,quantity:5}]},400);
 await check({ items: order.items.map((l,i)=>i===0?{...l,quantity:2}:l) }, 409);
 await check({}, 403, "https://other.example");

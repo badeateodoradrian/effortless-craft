@@ -5,7 +5,9 @@ export const hardwareFinishes = Object.freeze(["BRONZE","NICKEL","STEEL"]);
 export const personalisations = Object.freeze(["COLOUR","PATTERN","SIGNATURE","CONTRAST","EDGE","CUTOUT","LOGO"]);
 export const deliveryModes = Object.freeze(["in_stock","made_to_order","preorder"]);
 export const techOptions = i => i===2 || i===3 ? ["NFC","RFID"] : [];
-export const constructionOptions = i => i===0 || i===1 ? ["SLIM","SOLID"] : ["SOLID"];
+export const constructionOptions = i => i===0 || i===1 ? ["FLEX","RIGID"] : ["RIGID"];
+// Accept legacy variant identifiers from saved carts, but always store the new names.
+export const normalizeConstruction = value => value==="SLIM"?"FLEX":value==="SOLID"?"RIGID":value;
 export function defaults(i) {
   return {construction:constructionOptions(i)[0],finish:"ORIGINAL",hardware:"STEEL",technology:techOptions(i)[0] || null,custom:[]};
 }
@@ -23,12 +25,13 @@ export function normalizeLine(raw) {
   if(!raw || typeof raw!=="object" || Array.isArray(raw))return null;
   const i=modelIds.indexOf(raw.model);
   if(i<0||i>3||!Number.isInteger(raw.quantity)||raw.quantity<1||raw.quantity>10)return null;
-  if(!constructionOptions(i).includes(raw.construction)||!finishes.includes(raw.finish)||!hardwareFinishes.includes(raw.hardware))return null;
+  const construction=normalizeConstruction(raw.construction);
+  if(!constructionOptions(i).includes(construction)||!finishes.includes(raw.finish)||!hardwareFinishes.includes(raw.hardware))return null;
   const tech=techOptions(i);
   if(tech.length ? !tech.includes(raw.technology) : raw.technology!==null)return null;
   const custom=normalizeCustom(raw.custom,i===3?2:0);
   if(!custom)return null;
-  return {model:raw.model,quantity:raw.quantity,construction:raw.construction,finish:raw.finish,hardware:raw.hardware,technology:raw.technology,custom};
+  return {model:raw.model,quantity:raw.quantity,construction,finish:raw.finish,hardware:raw.hardware,technology:raw.technology,custom};
 }
 export function normalizeBag(raw){
   if(!Array.isArray(raw)||!raw.length||raw.length>40)return null;
@@ -42,5 +45,5 @@ export function lineKey(line){
   return JSON.stringify([line.model,line.construction,line.finish,line.hardware,line.technology,line.custom]);
 }
 export function photoKey(model,config){
-  return [model,config.construction,config.finish,config.hardware,config.technology||"NONE"].join("-").toLowerCase();
+  return [model,normalizeConstruction(config.construction),config.finish,config.hardware,config.technology||"NONE"].join("-").toLowerCase();
 }

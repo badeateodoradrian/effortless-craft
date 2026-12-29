@@ -18,6 +18,14 @@ with sync_playwright() as pw:
     assert p.locator('header .brand-logo').count()==1
     assert p.locator('input[name=hardware]').count()==3
     assert p.locator('input[name=construction]').count()==(2 if model in ['air','core'] else 0 if model=='bespoke' else 1)
+    if model in ['air','core']:
+     assert p.locator('input[name=construction][value=FLEX]').count()==1
+     p.locator('input[name=construction][value=RIGID]').check()
+     assert p.locator('.variant-illustration.rigid').count()==1
+     p.locator('input[name=construction][value=FLEX]').check()
+     assert p.locator('.variant-illustration.flex').count()==1
+    elif model in ['pro','signature']:
+     assert p.locator('input[name=construction][value=RIGID]:checked').count()==1
     assert p.locator('input[name=technology]').count()==(2 if model in ['pro','signature'] else 0)
     assert p.locator('input[name=finish]').count()==(0 if model=='bespoke' else 3)
     p.locator('input[name=hardware][value=BRONZE]').check()

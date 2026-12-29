@@ -120,7 +120,7 @@ function dispatchText(o) {
     "Ramburs: " + money(o.total_ron),
     ...(d.items || []).map((x) => [
       `SHIELD ${x.model} × ${x.quantity}`,
-      x.construction,x.finish,x.hardware,x.technology,
+      (x.construction==="SLIM"?"FLEX":x.construction==="SOLID"?"RIGID":x.construction),x.finish,x.hardware,x.technology,
       ...(Array.isArray(x.custom)?x.custom.map(c=>c.option+(c.detail?": "+c.detail:"")):[])
     ].filter(Boolean).join(" · ")),
   ]

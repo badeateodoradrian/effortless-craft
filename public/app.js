@@ -125,7 +125,7 @@ function info() {
  <section id="delivery" class="split"><article><small>${t("Livrare în România și Europa", "Delivery in Romania and Europe")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la punctul Packeta ales, în țările disponibile în rețea.", "Collect your parcel at your chosen Packeta pickup point in supported countries.")}</p></article>
  <div id="faq">${qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
 }
-const thicknessLabel = value=>value==="SLIM"?t("SLIM · 1 mm","SLIM · 1 mm"):t("SOLID · 1,5 mm","SOLID · 1.5 mm");
+const thicknessLabel = value=>value==="FLEX"?t("FLEX · 1 mm","FLEX · 1 mm"):t("RIGID · 1,5 mm","RIGID · 1.5 mm");
 const technologyLabel = value=>value==="NFC"?"NFC Tag":value==="RFID"?"RFID Protection":"";
 function configurationSummary(config){
   return [thicknessLabel(config.construction),config.finish,config.hardware,technologyLabel(config.technology),...(config.custom||[]).map(c=>c.option+(c.detail?" — "+c.detail:""))].filter(Boolean).join(" · ");
