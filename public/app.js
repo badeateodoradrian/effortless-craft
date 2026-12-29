@@ -76,9 +76,10 @@ const shipping = () =>
 const payment = () => t("Plată ramburs", "Pay on pickup");
 const benefits = () =>
   `<div class="benefits"><span>${truck}${shipping()}</span><span>${card}${payment()}</span></div>`;
-const realPhoto=(i,c=defaults(i))=>galleryFor(i,c)?.exterior;
+const realPhoto=(i,c=defaults(i))=>i===4?undefined:galleryFor(i,c)?.exterior;
 const listPhoto=i=>realPhoto(i)?`<img class="photo collection-real" src="${esc(realPhoto(i))}" alt="${nameOf(i)} · ORIGINAL" width="1100" height="1100" loading="lazy">`:photo(i);
-const photo = (i) =>
+const bespokeSilhouette=()=>`<div class="photo bespoke-silhouette" role="img" aria-label="${t("SHIELD BESPOKE · Siluetă de scut cu semnul întrebării","SHIELD BESPOKE · Shield silhouette with a question mark")}" style="display:grid;place-items:center;container-type:inline-size;background:radial-gradient(ellipse at 50% 43%,#3a3a39 0%,#1a1a1a 52%,#090909 100%);overflow:hidden"><div aria-hidden="true" style="position:relative;width:53%;aspect-ratio:0.76;filter:drop-shadow(0 13px 15px #000b);display:grid;place-items:center"><div style="position:absolute;inset:0;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#777 0%,#353535 22%,#171717 70%,#555 100%)"></div><div style="position:absolute;inset:2px;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#171717,#080808 58%,#121212)"></div><span style="position:relative;color:#e5e2dc;font-size:clamp(28px,24cqw,170px);font-weight:500;line-height:1;text-shadow:0 3px 14px #000">?</span></div></div>`;
+const photo = (i) => i===4?bespokeSilhouette():
   `<div class="photo p${i}" role="img" aria-label="${nameOf(i)} · ${t("imagine de concept", "concept rendering")}"></div>`;
 const concept = () =>
   t(
@@ -180,6 +181,7 @@ function customFields(i,config){
   <p class="config-hint">${i===3?t("Alege maximum două opțiuni incluse în preț. Te contactăm pentru detalii.","Choose up to two options included in the price. We contact you for details."):t("Selectează opțiunile dorite. Te contactăm pentru ofertă și detalii.","Select the options you want. We contact you to agree the quote and details.")}</p></fieldset>`;
 }
 function previewMarkup(i,config,view="exterior"){
+  if(i===4)return `<div class="variant-stage">${bespokeSilhouette()}</div>`;
   const key=photoKey(ids[i],config);
   const gallery=galleryFor(i,config);
   const currentView=gallery?.[view]?view:Object.keys(gallery||{})[0]||"exterior";
