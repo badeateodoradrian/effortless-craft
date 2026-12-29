@@ -1,3 +1,4 @@
+import {defaultPerformance,normalizePerformance} from "./public/performance.mjs";
 import {modelIds,modelPrices,constructionOptions,finishes,hardwareFinishes,normalizeLine} from "./public/configuration.mjs";
 const skus=modelIds.map(x=>x.toUpperCase());
 const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
@@ -32,7 +33,7 @@ export async function commerce(db,privateView=false){
  await ensureCommerce(db);
  const [p,v,ph,s]=await Promise.all([
  db.prepare("SELECT sku,config FROM shop_products").all(),db.prepare("SELECT key,stock,hidden FROM shop_variants").all(),db.prepare("SELECT key FROM shop_photos").all(),db.prepare("SELECT cfg FROM shop_settings WHERE id=1").first()]);
- const products=skus.map((sku,i)=>{const a=JSON.parse(p.results.find(x=>x.sku===sku)?.config||"{}");return {sku,price:a.price??modelPrices[i],hidden:!!a.hidden,specs:a.specs||{},...(privateView?{cost:a.cost??null}:{} )}});
+ const products=skus.map((sku,i)=>{const a=JSON.parse(p.results.find(x=>x.sku===sku)?.config||"{}");return {sku,price:a.price??modelPrices[i],hidden:!!a.hidden,specs:a.specs||{},performance:normalizePerformance(a.performance)||defaultPerformance(sku),...(privateView?{cost:a.cost??null}:{} )}});
  const settings=JSON.parse(s?.cfg||"{}");
  const result={products,variants:v.results.map(x=>({...x,hidden:!!x.hidden})),photos:ph.results.map(x=>x.key),settings};
  if(privateView){result.discounts=(await db.prepare("SELECT code,percent,active FROM shop_discounts ORDER BY code").all()).results;result.certificates=(await db.prepare("SELECT * FROM shop_certificates ORDER BY issued DESC LIMIT 200").all()).results;}
@@ -45,7 +46,9 @@ export async function saveCommerce(db,action,d){
  if(action==="product"){
  if(!skus.includes(d.sku)||typeof d.hidden!=="boolean"||!(d.sku==="BESPOKE"?d.price===null:int(d.price,1,100000))||!(d.cost===null||int(d.cost,0,100000))||!d.specs||typeof d.specs!=="object")return false;
  const specs={};for(const k of ["dimensions","weight","cards","material","origin","descriptionRo","descriptionEn"]){if(!str(d.specs[k]??"",500))return false;specs[k]=(d.specs[k]??"").trim();}
- sql="INSERT INTO shop_products VALUES(?,?) ON CONFLICT(sku) DO UPDATE SET config=excluded.config";args=[d.sku,JSON.stringify({price:d.price,cost:d.cost,hidden:d.hidden,specs})];
+ const old=await db.prepare("SELECT config FROM shop_products WHERE sku=?").bind(d.sku).first();
+ const performance=d.performance===undefined?(normalizePerformance(JSON.parse(old?.config||"{}").performance)||defaultPerformance(d.sku)):normalizePerformance(d.performance);if(!performance)return false;
+ sql="INSERT INTO shop_products VALUES(?,?) ON CONFLICT(sku) DO UPDATE SET config=excluded.config";args=[d.sku,JSON.stringify({price:d.price,cost:d.cost,hidden:d.hidden,specs,performance})];
  }else if(action==="variant"){
  if(!validVariant(d.key)||!int(d.stock,0,100000)||typeof d.hidden!=="boolean")return false;
  sql="INSERT INTO shop_variants VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET stock=excluded.stock,hidden=excluded.hidden";args=[d.key,d.stock,+d.hidden];

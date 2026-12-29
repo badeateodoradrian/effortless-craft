@@ -1,6 +1,7 @@
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
+import {defaultPerformance,normalizePerformance} from "./public/performance.mjs";
 import {commerce,saveCommerce,discount,certificate,publicPhoto,ensureCommerce} from "./commerce.mjs";
 const sql=new DatabaseSync(":memory:");sql.exec(readFileSync("schema.sql","utf8"));
 const db={prepare(q){const stmt=sql.prepare(q);const exec=(args)=>({run:()=>({success:true,meta:stmt.run(...args)}),all:()=>({results:stmt.all(...args)}),first:()=>stmt.get(...args)});return {...exec([]),bind:(...args)=>exec(args)};}};
@@ -23,4 +24,17 @@ sql.prepare("UPDATE orders SET status='confirmed' WHERE id=?").run(id);assert.eq
 sql.prepare("UPDATE orders SET status='packing' WHERE id=?").run(id);assert.equal(sql.prepare("SELECT stock FROM shop_variants").get().stock,1);
 const id2=crypto.randomUUID();sql.prepare("INSERT INTO orders(id,kind,lang,customer,email,phone,details,total_ron) VALUES(?,?,?,?,?,?,?,?)").run(id2,"order","ro","Test","test@example.com","+40700000000",detail,250);
 assert.throws(()=>sql.prepare("UPDATE orders SET status='confirmed' WHERE id=?").run(id2),/variant_stock/);assert.equal(sql.prepare("SELECT status FROM orders WHERE id=?").get(id2).status,"new");
+for(const sku of ["AIR","CORE","PRO","SIGNATURE","BESPOKE"]){
+ const p=(await commerce(db)).products.find(x=>x.sku===sku);assert.deepEqual(p.performance,defaultPerformance(sku));
+ for(const finish of ["CARBON","ORIGINAL","GRANITE"]){assert.equal(p.performance[finish].dimensional,4);assert.equal(p.performance[finish].mechanical,sku==="AIR"?4:5);}
+ assert.deepEqual(["CARBON","ORIGINAL","GRANITE"].map(f=>p.performance[f].wear),[5,4,5]);
+ assert.deepEqual(["CARBON","ORIGINAL","GRANITE"].map(f=>p.performance[f].scratch),[4,3,5]);
+}
+const updated=defaultPerformance("CORE");updated.CARBON.wear=3;
+assert(await saveCommerce(db,"product",{sku:"CORE",price:125,cost:40,hidden:false,specs:{dimensions:"100 × 80 mm"},performance:updated}));
+assert.equal((await commerce(db)).products[1].performance.CARBON.wear,3);
+assert(await saveCommerce(db,"product",{sku:"CORE",price:125,cost:40,hidden:false,specs:{dimensions:"100 × 80 mm"}}));
+assert.equal((await commerce(db)).products[1].performance.CARBON.wear,3);
+updated.CARBON.wear=6;assert.equal(normalizePerformance(updated),null);
+assert.equal(await saveCommerce(db,"product",{sku:"CORE",price:125,cost:40,hidden:false,specs:{},performance:updated}),false);
 console.log("Catalog, stock atomicity, discounts, certificate, photo and privacy tests passed");

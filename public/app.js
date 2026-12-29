@@ -1,3 +1,4 @@
+import {performanceMetrics,performanceFinishes,defaultPerformance,normalizePerformance} from "./performance.mjs";
 import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
 import {variantPhotos,finishGallery} from "./variants/photos.mjs";
 "use strict";
@@ -128,6 +129,32 @@ function compare(){
  const rows=[[t("Preț","Price"),i=>money(prices[i])],[t("Construcție","Construction"),i=>i===4?t("La cerere","On request"):constructionOptions(i).join(" / ")],[t("Finisaj","Finish"),i=>i===4?t("La cerere","On request"):finishes.join(" / ")],[t("Tehnologie","Technology"),i=>i===4?"NFC / RFID":techOptions(i).join(" / ")||"—"],[t("Personalizare","Personalisation"),i=>i===3?"2":i===4?t("Completă","Full"):"—"]];
  return `<section id="compare"><h2>${t("Compară colecția","Compare the collection")}</h2><div class="table-scroll"><table><thead><tr><th></th>${items.map(i=>`<th><a href="${url(ids[i])}">${ids[i].toUpperCase()}</a></th>`).join("")}</tr></thead><tbody>${rows.map(([label,fn])=>`<tr><th>${label}</th>${items.map(i=>`<td>${fn(i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
 }
+const performanceScores=i=>normalizePerformance(shop.products.find(p=>p.sku===ids[i].toUpperCase())?.performance)||defaultPerformance(ids[i]);
+const performanceBar=n=>`<span class="performance-scale" aria-hidden="true">${Array.from({length:5},(_,k)=>`<i class="${k<n?"filled":""}"></i>`).join("")}</span>`;
+function performanceContent(i,finish){
+ const scores=performanceScores(i),modelTabs=ids.map((_,j)=>j).filter(modelVisible);
+ return `<div class="performance-tabs" role="group" aria-label="${t("Model","Model")}">${modelTabs.map(j=>`<button type="button" data-performance-model="${j}" aria-pressed="${i===j}">${ids[j].toUpperCase()}</button>`).join("")}</div>
+ <div class="performance-layout"><article class="performance-panel"><h3>${finish} FINISH</h3><div class="performance-tabs" role="group" aria-label="${t("Finisaj evaluat","Rated finish")}">${performanceFinishes.map(f=>`<button type="button" data-performance-finish="${f}" aria-pressed="${f===finish}">${f}</button>`).join("")}</div>
+ <div class="performance-metrics">${performanceMetrics.map(([key,ro,en])=>`<div class="performance-metric"><div><span>${t(ro,en)}</span><b>${scores[finish][key]}/5</b></div>${performanceBar(scores[finish][key])}</div>`).join("")}</div><div class="performance-build"><span>✓ ${t("Construcție monobloc, fără cusături","Seamless monobloc construction")}</span><span>✓ ${t("Curățare cu apă rece și săpun","Clean with cold water and soap")}</span></div></article>
+ <article class="performance-panel"><h3>${t("Compară finisajele","Compare finishes")}</h3><div class="performance-table-scroll"><table class="performance-table"><thead><tr><th scope="col">${t("Caracteristică","Property")}</th>${performanceFinishes.map(f=>`<th scope="col" class="${f===finish?"chosen":""}">${f}</th>`).join("")}</tr></thead><tbody>${performanceMetrics.map(([key,ro,en])=>`<tr><th scope="row">${t(ro,en)}</th>${performanceFinishes.map(f=>`<td class="${f===finish?"chosen":""}"><b>${scores[f][key]}/5</b>${performanceBar(scores[f][key])}</td>`).join("")}</tr>`).join("")}</tbody></table></div></article></div>
+ <p class="note">${t("Evaluări interne orientative, pe o scară de la 1 la 5; nu reprezintă certificări independente. Rezistența la apă nu implică impermeabilitate. Pentru BESPOKE, performanța finală depinde de configurația aleasă.","Indicative internal ratings on a 1–5 scale; not independent certifications. Water resistance does not imply waterproofing. For BESPOKE, final performance depends on the selected configuration.")}</p>`;
+}
+function performanceSection(i){
+ if(!modelVisible(i))i=ids.findIndex((_,j)=>modelVisible(j));if(i<0)return "";
+ const finish=configurations[i]?.finish||"CARBON";
+ return `<section id="performance" class="shield-performance"><h2>SHIELD PERFORMANCE</h2><div id="performance-content" data-model="${i}" data-finish="${finish}">${performanceContent(i,finish)}</div></section>`;
+}
+function updatePerformance(i,finish,focus){
+ const el=$("#performance-content");if(!el||!modelVisible(i)||!performanceFinishes.includes(finish))return;
+ el.dataset.model=String(i);el.dataset.finish=finish;el.innerHTML=performanceContent(i,finish);
+ if(focus)el.querySelector(focus)?.focus({preventScroll:true});
+}
+document.addEventListener("click",e=>{
+ const button=e.target.closest?.("[data-performance-model],[data-performance-finish]");if(!button)return;
+ const el=$("#performance-content");if(!el)return;
+ if(button.hasAttribute("data-performance-model")){const i=Number(button.dataset.performanceModel);updatePerformance(i,configurations[i]?.finish||"CARBON",`[data-performance-model="${i}"]`);}
+ else {const f=button.dataset.performanceFinish;updatePerformance(Number(el.dataset.model),f,`[data-performance-finish="${f}"]`);}
+});
 function specs(i){
  const p=shop.products.find(p=>p.sku===ids[i].toUpperCase()),s=p?.specs||{};
  const rows=[[t("Dimensiuni","Dimensions"),s.dimensions],[t("Greutate","Weight"),s.weight],[t("Capacitate carduri","Card capacity"),s.cards],[t("Material","Material"),s.material],[t("Origine","Origin"),s.origin],[t("Construcție","Construction"),i<4?constructionOptions(i).join(" / "):t("La cerere","On request")],[t("Tehnologie","Technology"),i===4?"NFC / RFID":techOptions(i).join(" / ")]].filter(x=>x[1]);
@@ -257,6 +284,7 @@ document.addEventListener("change",e=>{
   $("#config-error").textContent="";
   try{localStorage.setItem(configStore,JSON.stringify(configurations));}catch{}
   updatePreview(i);
+  if(input.name==="finish")updatePerformance(i,c.finish);
   if(!variantAllowed(i,c))$("#config-error").textContent=t("Această combinație este indisponibilă.","This combination is unavailable.");
 });
 function legalLinks() {
@@ -304,7 +332,7 @@ function render() {
     header(page) +
     "<main>" +
     (page==="authenticity"?`<section><h1>${t("Verifică autenticitatea","Verify authenticity")}</h1><form id="certificate-form"><label>${t("Cod certificat","Certificate code")}<input name="code" maxlength="36" required></label><button class="cta">${t("Verifică","Verify")}</button></form><p id="certificate-result" role="status"></p></section>`:i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
-    collection() + compare() +
+    (i>=0?performanceSection(i):"") + collection() + compare() + (i<0&&page!=="authenticity"?performanceSection(1):"") +
     info() + rewardsSection() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
