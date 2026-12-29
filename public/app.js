@@ -92,12 +92,13 @@ const nav = () =>
     ["design", "Design"],
     ["delivery", t("Livrare", "Delivery")],
     ["faq", t("Întrebări", "FAQ")],
+    ["rewards", "Rewards"],
   ]
     .map(([key, title]) => `<a href="${url(key)}">${title}</a>`)
     .join("");
 function header(page) {
   const mark = brand();
-  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="#/${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
+  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><a class="mobile-rewards" href="${url("rewards")}">Rewards</a><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="#/${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
  <button data-action="bag" aria-label="${t("Coș", "Bag")}">${icon("M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4")}<span id="count">${amount()}</span></button>
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
 }
@@ -213,7 +214,7 @@ function product(i) {
   if(!modelVisible(i))return `<section><h1>${nameOf(i)}</h1><p>${t("Momentan indisponibil","Currently unavailable")}</p><a href="${url("collection")}">${t("Colecție","Collection")}</a></section>`;
   return `<section class="split product configured-product">
    <div class="product-gallery"><div id="variant-preview">${previewMarkup(i,config)}</div>
-     ${galleryFor(i,config)?"":`<details class="reference-photo"><summary>${t("Imagine de concept a modelului","Model concept image")}</summary>${photo(i)}<p class="note">${concept()}</p></details>`}
+
    </div>
    <article><a class="back" href="${url("collection")}">← ${t("Colecție","Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1>
    ${standard?`<h3 class="configured-price">${money(prices[i])}</h3>`:`<p>${t("Personalizare integrală, realizată pe bază de ofertă individuală.","Fully personalised, made to an individual quote.")}</p>`}
@@ -228,7 +229,7 @@ function product(i) {
    <p class="config-error" id="config-error" role="alert">${variantAllowed(i,config)?"":t("Această combinație este indisponibilă.","This combination is unavailable.")}</p>
    </div>
    ${standard?`<button class="cta" data-action="add" data-i="${i}">${t("Comandă","Order now")}${arrow}</button>${benefits()}`:`<button class="cta" data-action="quote" data-i="4">${money(null)}${arrow}</button>`}
-   ${specs(i)}<div class="mobile-buy"><strong>${money(prices[i])}</strong><button class="cta" data-action="${standard?"add":"quote"}" data-i="${i}">${standard?t("Comandă","Order now"):money(null)}</button></div><p class="product-legal"><a href="/legal.html${url("notice")}">${t("Garanție legală de conformitate","Statutory guarantee of conformity")}</a></p>
+   ${specs(i)}<div class="mobile-buy"><strong>${money(prices[i])}</strong><button class="cta" data-action="${standard?"add":"quote"}" data-i="${i}">${standard?t("Comandă","Order now"):money(null)}</button></div>
    </article></section>`;
 }
 function syncCustom(i,container){
@@ -271,6 +272,19 @@ function legalLinks() {
     <a href="https://reclamatiisal.anpc.ro/" rel="noopener noreferrer">SAL</a>
   </div>`;
 }
+function rewardsSection(){
+ return `<section id="rewards" class="rewards"><div class="rewards-intro"><h2>SHIELD REWARDS</h2></div><div class="reward-grid"><article><strong>10%</strong><h3>FEEDBACK</h3><p>${t("Împărtășește-ne experiența ta cu SHIELD, sincer, indiferent dacă este pozitivă sau negativă.","Share your honest SHIELD experience, positive or negative.")}</p></article><article><strong>25%</strong><h3>RECYCLE</h3><p>${t("Predă un portofel SHIELD vechi pentru recuperare. Te contactăm pentru a stabili predarea.","Return your old SHIELD wallet for recovery. We contact you to arrange the return.")}</p></article></div>
+ <form id="reward-form"><h3>${t("Solicită recompensa","Request your reward")}</h3><div class="reward-fields"><label>${t("Nume complet","Full name")}<input name="name" autocomplete="name" minlength="2" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="160" required></label><label>${t("Telefon","Phone")}<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+40 7xx xxx xxx" required></label></div>
+ <fieldset><legend>${t("Alege o recompensă","Choose your reward")}</legend><label class="reward-choice"><input type="radio" name="kind" value="feedback" required> FEEDBACK · 10%</label><label class="reward-choice"><input type="radio" name="kind" value="recycle" required> RECYCLE · 25%</label></fieldset>
+ <p class="reward-terms">${t("Pentru clienții SHIELD. Codul se emite după verificarea achiziției și a feedbackului sau după primirea portofelului. Un cod individual, valabil 180 de zile, pentru o singură comandă, necumulabil; exclude BESPOKE. Costul predării se confirmă înainte de expediere. O solicitare per tip și adresă de email.","For SHIELD customers. A code is issued after purchase and feedback verification or receipt of the wallet. Individual code, valid 180 days for one order, not combinable; excludes BESPOKE. Return shipping cost is confirmed before dispatch. One request per type and email address.")}</p>
+ <label class="reward-choice"><input name="privacy" type="checkbox" required><span>${t("Am citit","I have read")} <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","the Privacy Policy")}</a>. ${t("Datele sunt folosite exclusiv pentru verificarea și gestionarea solicitării.","Details are used solely to verify and manage this request.")}</span></label>
+ <div hidden aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><button class="cta" type="submit">${t("Trimite solicitarea","Submit request")}${arrow}</button><p id="reward-result" role="status" aria-live="polite"></p></form></section>`;
+}
+function bindRewards(){
+ const f=$("#reward-form");if(!f)return;
+ f.onsubmit=async e=>{e.preventDefault();const button=f.querySelector("button"),out=f.querySelector("#reward-result"),raw=Object.fromEntries(new FormData(f));button.disabled=true;
+ try{const r=await fetch("/api/rewards",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...raw,lang:t("ro","en"),privacy:raw.privacy==="on"}),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();f.reset();out.textContent=t("Solicitarea a fost înregistrată. Te contactăm pentru verificare.","Request received. We will contact you to verify it.");}catch{out.textContent=t("Solicitarea nu a putut fi transmisă. Verifică datele și reîncearcă.","Could not submit. Check your details and retry.");}finally{button.disabled=false;}};
+}
 function render() {
   if (modal.open) modal.close();
   const [, lang, page = ""] = location.hash.split("/");
@@ -283,7 +297,7 @@ function render() {
     "<main>" +
     (page==="authenticity"?`<section><h1>${t("Verifică autenticitatea","Verify authenticity")}</h1><form id="certificate-form"><label>${t("Cod certificat","Certificate code")}<input name="code" maxlength="36" required></label><button class="cta">${t("Verifică","Verify")}</button></form><p id="certificate-result" role="status"></p></section>`:i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
     collection() + compare() +
-    info() +
+    info() + rewardsSection() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
     `<a href="${url("authenticity")}">${t("Autenticitate","Authenticity")}</a>`+(shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><a href="' +
@@ -293,7 +307,8 @@ function render() {
     "</a></footer>";
   if(i>=0&&modelVisible(i))updatePreview(i);
   const cf=$("#certificate-form");if(cf)cf.onsubmit=async e=>{e.preventDefault();const out=$("#certificate-result");try{const r=await fetch("/api/certificate?code="+encodeURIComponent(cf.code.value.trim()));if(!r.ok)throw Error();const d=await r.json();out.textContent="SHIELD "+d.sku+" · "+d.serial+" · "+d.issued;}catch{out.textContent=t("Certificat negăsit.","Certificate not found.");}};
-  if (["collection", "compare", "design", "delivery", "faq"].includes(page))
+  bindRewards();
+  if (["collection", "compare", "design", "delivery", "faq", "rewards"].includes(page))
     $("#" + page).scrollIntoView();
   else window.scrollTo(0, 0);
 }
@@ -396,7 +411,7 @@ function checkout(quote) {
      : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
  ${!quote&&shop.settings.gift?`<label class="gift-choice"><input type="checkbox" name="gift" value="yes">${t("Solicit ambalaj cadou (confirmat ulterior)","Request gift packaging (confirmed later)")}</label>`:""}
- <p class="checkout-legal"><a href="/legal.html${url("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="/legal.html${url("notice")}" target="_blank" rel="noopener">${t("Garanția legală","Legal guarantee")}</a></p>
+ <p class="checkout-legal"><a href="/legal.html${url("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a></p>
  <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
   );

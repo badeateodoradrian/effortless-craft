@@ -53,7 +53,7 @@ export async function saveCommerce(db,action,d){
  if(!str(d.whatsapp,16)||!(d.whatsapp===""||/^\+[1-9]\d{6,14}$/.test(d.whatsapp))||typeof d.gift!=="boolean")return false;
  sql="INSERT INTO shop_settings VALUES(1,?) ON CONFLICT(id) DO UPDATE SET cfg=excluded.cfg";args=[JSON.stringify({whatsapp:d.whatsapp,gift:d.gift})];
  }else if(action==="discount"){
- if(!str(d.code,24)||! /^[A-Z0-9_-]{3,24}$/.test(d.code)||!int(d.percent,1,90)||typeof d.active!=="boolean")return false;
+ if(!str(d.code,24)||! /^[A-Z0-9_-]{3,24}$/.test(d.code)||d.code.startsWith("SR-")||!int(d.percent,1,90)||typeof d.active!=="boolean")return false;
  sql="INSERT INTO shop_discounts VALUES(?,?,?) ON CONFLICT(code) DO UPDATE SET percent=excluded.percent,active=excluded.active";args=[d.code,d.percent,+d.active];
  }else if(action==="photo"){
  if(!photoKey(d.key))return false;

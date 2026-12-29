@@ -181,6 +181,13 @@ function customers() {
 function shipping() {
   return `<h2>Expedieri Packeta</h2><article><span class="label">Expediere manuală</span><h3>Pregătește coletul</h3><p>Copiază datele comenzii, ID-ul punctului, transportatorul și rambursul. Creează expedierea manual în contul Packeta, apoi salvează AWB-ul în comandă.</p><a href="https://client.packeta.com/" target="_blank" rel="noopener noreferrer">Deschide contul Packeta</a><p>Nu se generează AWB automat și nu se transmite nicio cerere de expediere.</p></article>`;
 }
+async function loadRewards(){
+ const panel=root.querySelector("#reward-panel");if(!panel)return;
+ try{const {requests}=await api("rewards");if(!panel.isConnected)return;
+ panel.innerHTML=`<p>Verifică achiziția și feedbackul (indiferent de opinie) sau primirea portofelului. Aprobarea generează un cod individual, valabil 180 de zile, pe care îl comunici manual clientului.</p>`+requests.map(r=>`<article><h3>${r.kind==="feedback"?"FEEDBACK · 10%":"RECYCLE · 25%"}</h3><p>${esc(r.name)} · ${esc(r.email)} · ${esc(r.phone)}<br>${esc(r.created_at)} · ${esc(r.lang.toUpperCase())}</p><p>${({pending:"În așteptare",approved:"Aprobat",rejected:"Respins"})[r.status]||""}</p>${r.code?`<p>Cod: <strong>${esc(r.code)}</strong> · ${r.used_order?"Utilizat":"Valabil până la "+esc(r.expires_at)}</p>`:""}${r.status==="pending"?`<div class="actions"><button data-reward-id="${esc(r.id)}" data-reward-status="approved">Aprobă și generează cod</button><button data-reward-id="${esc(r.id)}" data-reward-status="rejected">Respinge</button></div>`:""}</article>`).join("")+(requests.length?"":"<p>Nu există solicitări.</p>");
+ panel.querySelectorAll("[data-reward-id]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api("rewards",{id:b.dataset.rewardId,status:b.dataset.rewardStatus});await loadRewards();}catch(e){alert(message(e));b.disabled=false;}});
+ }catch(e){panel.textContent=message(e);}
+}
 function render() {
   const s = data.stats;
   root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="export">Export Excel (CSV)</button><button id="notify">Notificări</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Preluare comenzi indisponibilă"} · Packeta manual</div><div class="cards">${[
@@ -198,6 +205,7 @@ function render() {
     ["products", "Produse & stocuri"],
     ["catalog","Catalog & fotografii"],
     ["customers", "Clienți"],
+    ["rewards","SHIELD Rewards"],
     ["cash", "Rambursuri"],
     ["shipping", "Expedieri"],
   ]
@@ -207,7 +215,8 @@ function render() {
     )
     .join(
       "",
-    )}</nav><section id="panel">${tab === "orders" ? orders() : tab === "products" ? products() : tab === "catalog" ? shopEditor() : tab === "customers" ? customers() : tab === "cash" ? `<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează manual starea rambursului în fiecare comandă pe baza extrasului/raportului curierului.</p>` : shipping()}</section>`;
+    )}</nav><section id="panel">${tab === "orders" ? orders() : tab === "products" ? products() : tab === "catalog" ? shopEditor() : tab === "rewards" ? `<h2>SHIELD Rewards</h2><div id="reward-panel">Se încarcă…</div>` : tab === "customers" ? customers() : tab === "cash" ? `<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează manual starea rambursului în fiecare comandă pe baza extrasului/raportului curierului.</p>` : shipping()}</section>`;
+  if(tab==="rewards")loadRewards();
   root.querySelector("#refresh").onclick = load;
   root.querySelector("#export").onclick=exportCsv;
   root.querySelector("#notify").onclick=async()=>{if(!("Notification" in window)){alert("Notificările browserului nu sunt disponibile.");return;}const r=await Notification.requestPermission();alert(r==="granted"?"Notificări activate cât timp adminul este deschis.":"Notificările nu au fost autorizate.");};

@@ -1,3 +1,4 @@
+import {submitReward,rewardDiscount} from "./rewards.mjs";
 import {commerce,publicPhoto,certificate,discount,variantKey} from "./commerce.mjs";
 import {inventory} from "./inventory.mjs";
 import { admin } from "./admin.mjs";
@@ -71,11 +72,12 @@ export default {
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/"))
       return admin(request, env);
     const live = !!env.DB && env.ORDERS_ENABLED === "true";
+    if(url.pathname==="/api/rewards")return submitReward(request,env.DB);
     if (url.pathname === "/api/status") return reply({ live });
     if(url.pathname==="/api/shop"&&request.method==="GET"){try{const shop=await commerce(env.DB);return reply({...shop,variants:shop.variants.map(({key,stock,hidden})=>({key,available:stock>0,hidden}))});}catch{return reply({error:"unavailable"},503);}}
     if(url.pathname==="/api/photo"&&request.method==="GET")return publicPhoto(env.DB,url.searchParams.get("key"));
     if(url.pathname==="/api/certificate"&&request.method==="GET"){const result=await certificate(env.DB,url.searchParams.get("code"));return reply(result||{},result?200:404);}
-    if(url.pathname==="/api/discount"&&request.method==="GET"){const result=await discount(env.DB,url.searchParams.get("code"));return reply(result||{},result?200:404);}
+    if(url.pathname==="/api/discount"&&request.method==="GET"){const code=url.searchParams.get("code");const result=code?.startsWith("SR-")?await rewardDiscount(env.DB,code):await discount(env.DB,code);return reply(result||{},result?200:404);}
     if (url.pathname === "/api/catalog") {
       if(request.method!=="GET")return reply({},405);
       try { return reply({products:(await inventory(env.DB)).map(({sku,mode})=>({sku,mode}))}); }
@@ -132,7 +134,7 @@ export default {
         if(p.cost===null)costKnown=false;else cost+=item.quantity*p.cost;
        }
        let percent=0;const code=typeof payload.discount==="string"?payload.discount:"";
-       if(code){const r=await discount(env.DB,code);if(!r)return invalid();percent=r.percent;}
+       if(code){const r=code.startsWith("SR-")?await rewardDiscount(env.DB,code,values[4]):await discount(env.DB,code);if(!r)return invalid();percent=r.percent;}
        const reduction=Math.round(subtotal*percent/100);values[7]=subtotal-reduction;
        Object.assign(d,{subtotal,discount:reduction,discountCode:code,gift:shop.settings.gift&&payload.gift===true,cost:costKnown?cost:null});
        if(payload.expectedTotal!==undefined&&payload.expectedTotal!==values[7])return reply({error:"price_changed"},409);
@@ -174,7 +176,8 @@ export default {
         if (!match) return reply({}, 409);
       }
       return reply({ id: values[0], total: values[7] }, 201);
-    } catch {
+    } catch(e) {
+      if(String(e).includes("reward_invalid"))return reply({error:"invalid_discount"},409);
       return reply({ error: "unavailable" }, 503);
     }
   },
