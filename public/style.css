@@ -802,11 +802,12 @@ header{height:184px}header .brand-logo{width:250px}footer{min-height:184px;heigh
   --hero-pad:clamp(8px,1.2vh,14px);
   --hero-note-space:32px;
   --art-width:max(420px,calc((var(--hero-available) - 2 * var(--hero-pad) - var(--hero-note-space)) * 1774 / 1450));
-  grid-template-columns:minmax(0,1fr) minmax(0,min(60%,var(--art-width)));
+  grid-template-columns:minmax(0,1fr) minmax(0,60%);
   min-height:var(--hero-available);padding:var(--hero-pad) 2.5% var(--hero-pad) var(--edge);
  }
  html[lang=en] .hero:has(.hero-presentations){--hero-note-space:58px}
  .hero:has(.hero-presentations) .copy{align-self:center;padding:0 0 8px}
+ .hero-presentations{width:min(100%,var(--art-width));justify-self:center;align-self:center}
 }
 @media(max-width:800px){
  .hero:has(.hero-presentations){grid-template-columns:1fr;gap:24px;padding:34px var(--edge) 24px;min-height:0}
