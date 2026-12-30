@@ -68,7 +68,7 @@ const truck = icon(
   "M2 17V5h13v12H8M2 17h2m11-9h4l3 5v4h-1m-6 0h2M8 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0M21 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
 );
 const card = icon("M2 5h20v14H2zM2 10h20M6 15h4");
-const logo = '<img class="brand-logo" src="/brand/logo-white.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary.">';
+const logo = '<img class="brand-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary.">';
 const brand = () => `<a class="brand" href="${url()}" aria-label="EFFORTLESS CRAFT">${logo}</a>`;
 const shipping = () =>
   t("Livrare gratuită la punct Packeta", "Free pickup point delivery");
@@ -322,18 +322,17 @@ function render() {
   $("#site").innerHTML =
     header(page) +
     "<main>" +
-    (page==="authenticity"?`<section><h1>${t("Verifică autenticitatea","Verify authenticity")}</h1><form id="certificate-form"><label>${t("Cod certificat","Certificate code")}<input name="code" maxlength="36" required></label><button class="cta">${t("Verifică","Verify")}</button></form><p id="certificate-result" role="status"></p></section>`:i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
-    (i>=0?performanceSection(i):"") + collection() + compare() + (i<0&&page!=="authenticity"?performanceSection(1):"") +
+    (i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
+    (i>=0?performanceSection(i):"") + collection() + compare() + (i<0?performanceSection(1):"") +
     info(i>=0) + rewardsSection() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
-    `<a href="${url("authenticity")}">${t("Autenticitate","Authenticity")}</a>`+(shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><a href="' +
+    (shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><a href="' +
     url() +
     '">↑ ' +
     t("Acasă", "Home") +
     "</a></footer>";
   if(i>=0&&modelVisible(i))updatePreview(i);
-  const cf=$("#certificate-form");if(cf)cf.onsubmit=async e=>{e.preventDefault();const out=$("#certificate-result");try{const r=await fetch("/api/certificate?code="+encodeURIComponent(cf.code.value.trim()));if(!r.ok)throw Error();const d=await r.json();out.textContent="SHIELD "+d.sku+" · "+d.serial+" · "+d.issued;}catch{out.textContent=t("Certificat negăsit.","Certificate not found.");}};
   bindRewards();
   if (["collection", "compare", "design", "delivery", "faq", "rewards"].includes(page))
     $("#" + page).scrollIntoView();
