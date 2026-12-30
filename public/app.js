@@ -100,17 +100,13 @@ function header(page) {
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
 }
 function hero() {
- const panels=[
-  ["design",t("Design original, personalizare și aspect fără branding ostentativ","Original design, personalisation and discreet branding")],
-  ["performance",t("Caracteristici de rezistență și întreținere ale portofelului SHIELD","SHIELD wallet resistance and care features")]
- ];
  return `<div class="copy">
    <div class="maker">EFFORTLESS CRAFT</div>
    <p lang="en">Crafted beyond ordinary.</p>
    <h1>SHIELD</h1>
    <a class="discover" href="${url("collection")}">${t("Descoperă colecția","Explore the collection")}${arrow}</a>
  </div>
- <div class="hero-presentations">${panels.map(([key,label],i)=>`<a class="presentation-image" href="/presentation/${key}.webp" target="_blank" rel="noopener" aria-label="${esc(t("Mărește prezentarea: ","Enlarge presentation: ")+label)}"><img src="/presentation/${key}-small.webp" srcset="/presentation/${key}-small.webp 960w, /presentation/${key}.webp 1774w" sizes="(max-width: 800px) 90vw, (max-width: 1400px) 49vw, 810px" width="1774" height="887" alt="${esc(label)}" decoding="async" ${i===0?'fetchpriority="high"':''}></a>`).join("")}
+ <div class="hero-presentations"><img class="presentation-image" src="/presentation/overview-small.webp" srcset="/presentation/overview-small.webp 960w, /presentation/overview.webp 1774w" sizes="(max-width: 800px) 90vw, 55vw" width="1774" height="1450" alt="${esc(t("SHIELD: design original, personalizare, fără logo și caracteristici de rezistență și întreținere","SHIELD: original design, personalisation, no logo, resistance and care features"))}" decoding="async" fetchpriority="high">
  ${en?`<p class="presentation-note" lang="en">Original design · Customisation · Discreet branding · Wear, water, solar and oil resistance · Seamless construction · Easy care. See SHIELD PERFORMANCE for ratings.</p>`:""}
  <p class="presentation-note">${t("Vizualizări de prezentare bazate pe produs; nu reprezintă fotografii ale unor teste.","Product-based illustrative visualisations; not photographs of tests.")}</p></div>`;
 }
