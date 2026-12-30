@@ -4,9 +4,7 @@ import {variantPhotos,finishGallery} from "./variants/photos.mjs";
 "use strict";
 const $ = (s) => document.querySelector(s);
 const modal = $("dialog");
-const cycle = [2, 0, 1, 3, 4];
-let slide = 0,
-  en = false,
+let en = false,
   live = false,
   busy = false;
 let bag = [];
@@ -105,21 +103,21 @@ function header(page) {
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
 }
 function hero() {
-  const visible=cycle.filter(modelVisible);
-  slide=slide%Math.max(1,visible.length);
-  const i = visible[slide%Math.max(1,visible.length)];
-  if(i===undefined)return `<div class="copy"><h1>SHIELD</h1><p>Crafted beyond ordinary.</p></div>`;
-  return `<div class="visual">${realPhoto(i)?`<img class="hero-real" src="${esc(realPhoto(i))}" alt="${nameOf(i)}" width="1100" height="1100">`:photo(i)}</div>
- <div class="copy">
+ const panels=[
+  ["design",t("Design original, personalizare și aspect fără branding ostentativ","Original design, personalisation and discreet branding")],
+  ["performance",t("Caracteristici de rezistență și întreținere ale portofelului SHIELD","SHIELD wallet resistance and care features")]
+ ];
+ return `<div class="copy">
    <div class="maker">EFFORTLESS CRAFT</div>
    <p lang="en">Crafted beyond ordinary.</p>
    <h1>SHIELD</h1>
-   <a class="discover" href="${url("collection")}">${t("Descoperă colecția", "Explore the collection")}${arrow}</a>
+   <a class="discover" href="${url("collection")}">${t("Descoperă colecția","Explore the collection")}${arrow}</a>
  </div>
- <div class="controls"><div class="progress"><b>0${slide + 1}</b><div>${visible.map((_, k) => `<button data-action="slide" data-i="${k}" aria-label="${nameOf(visible[k])}" class="${slide === k ? "current" : ""}"></button>`).join("")}</div>${String(visible.length).padStart(2,"0")}</div>
- <a aria-live="polite" href="${url(ids[i])}">${nameOf(i)} ${icon("M5 19 19 5M6 5h13v13")}</a>
- <button class="circle prev" data-action="prev" aria-label="${t("Anterior", "Previous")}">${arrow}</button><button class="circle" data-action="next" aria-label="${t("Următor", "Next")}">${arrow}</button></div>`;
+ <div class="hero-presentations">${panels.map(([key,label],i)=>`<a class="presentation-image" href="/presentation/${key}.webp" target="_blank" rel="noopener" aria-label="${esc(t("Mărește prezentarea: ","Enlarge presentation: ")+label)}"><img src="/presentation/${key}-small.webp" srcset="/presentation/${key}-small.webp 960w, /presentation/${key}.webp 1774w" sizes="(max-width: 800px) 90vw, (max-width: 1400px) 49vw, 810px" width="1774" height="887" alt="${esc(label)}" decoding="async" ${i===0?'fetchpriority="high"':''}></a>`).join("")}
+ ${en?`<p class="presentation-note" lang="en">Original design · Customisation · Discreet branding · Wear, water, solar and oil resistance · Seamless construction · Easy care. See SHIELD PERFORMANCE for ratings.</p>`:""}
+ <p class="presentation-note">${t("Vizualizări de prezentare bazate pe produs; nu reprezintă fotografii ale unor teste.","Product-based illustrative visualisations; not photographs of tests.")}</p></div>`;
 }
+
 function collection() {
   return `<section id="collection"><h2>${t("Colecția", "The collection")} </h2>
  <div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
@@ -549,15 +547,6 @@ document.addEventListener("click", (e) => {
       break;
     case "close":
       modal.close();
-      break;
-    case "next":
-    case "prev":
-    case "slide":
-      slide =
-        action === "slide"
-          ? Number(i)
-          : (slide + (action === "next" ? 1 : Math.max(1,cycle.filter(modelVisible).length)-1)) % Math.max(1,cycle.filter(modelVisible).length);
-      $(".hero").innerHTML = hero();
       break;
     case "gallery-view": {
       const n=Number(i),config=configurations[n];
