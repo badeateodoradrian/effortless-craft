@@ -793,3 +793,20 @@ header{height:184px}header .brand-logo{width:250px}footer{min-height:184px;heigh
 .hero:has(.hero-presentations) .copy{min-width:0;padding:0;text-align:left}.hero:has(.hero-presentations) .copy h1{font-size:clamp(58px,8.2vw,170px);margin:clamp(25px,3vw,56px) 0 clamp(16px,1.7vw,32px) -.045em;line-height:1}.hero:has(.hero-presentations) .copy p{font-size:clamp(23px,2.1vw,42px)}
 .hero-presentations{display:grid;gap:clamp(6px,.65vw,12px);width:100%;max-width:810px;justify-self:end;align-self:center;min-width:0}.presentation-image{display:block;overflow:hidden;border:1px solid #2a2a2a;border-radius:4px;background:#151515;cursor:zoom-in}.presentation-image img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:contain}.presentation-image:focus-visible{outline:2px solid #c9ad84;outline-offset:3px}.presentation-note{font-size:10px;color:#999;line-height:1.45;margin:0;text-align:right}
 @media(max-width:800px){.hero:has(.hero-presentations){grid-template-columns:1fr;gap:24px;padding:34px var(--edge) 24px;min-height:0}.hero:has(.hero-presentations) .copy{text-align:center;order:0}.hero:has(.hero-presentations) .copy h1{font-size:min(17vw,100px);margin:20px 0 0}.hero:has(.hero-presentations) .copy p{font-size:22px}.hero-presentations{justify-self:center;gap:8px}.presentation-note{text-align:center;font-size:10px}.hero:has(.hero-presentations) .discover{margin:0 auto 4px}}
+
+/* Desktop hero fits the available first-screen height, below the unchanged header. */
+@media(min-width:801px){
+ .hero:has(.hero-presentations){
+  --hero-available:calc(100svh - 184px);
+  --hero-pad:clamp(8px,1.2vh,14px);
+  --hero-art-width:min(1000px,max(390px,calc(var(--hero-available) - 2 * var(--hero-pad) - 38px)));
+  grid-template-columns:minmax(0,min(42%,650px)) minmax(0,min(56%,var(--hero-art-width)));
+  justify-content:center;align-items:center;gap:clamp(18px,2.1vw,42px);
+  min-height:var(--hero-available);height:auto;padding:var(--hero-pad) var(--edge);
+ }
+ html[lang=en] .hero:has(.hero-presentations){--hero-art-width:min(1000px,max(390px,calc(var(--hero-available) - 2 * var(--hero-pad) - 64px)))}
+ .hero:has(.hero-presentations) .copy{align-self:center;padding:0 0 8px;text-align:left}
+ .hero:has(.hero-presentations) .copy h1{font-size:clamp(54px,8.2vw,170px);margin:clamp(17px,2vw,40px) 0 clamp(12px,1.25vw,25px) -.045em}
+ .hero-presentations{width:100%;max-width:none;gap:6px;justify-self:center;align-self:start}
+ .presentation-note{line-height:1.35}
+}
