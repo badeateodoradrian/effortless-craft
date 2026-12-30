@@ -89,16 +89,13 @@ const nav = () =>
   [
     ["collection", t("Colecție", "Collection")],
     ["compare",t("Compară","Compare")],
-    ["design", "Design"],
-    ["delivery", t("Livrare", "Delivery")],
-    ["faq", t("Întrebări", "FAQ")],
-    ["rewards", "Rewards"],
+    ["rewards", t("Recompense", "Rewards")],
   ]
     .map(([key, title]) => `<a href="${url(key)}">${title}</a>`)
     .join("");
 function header(page) {
   const mark = brand();
-  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><a class="mobile-rewards" href="${url("rewards")}">Rewards</a><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="#/${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
+  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><a class="mobile-rewards" href="${url("rewards")}">${t("Recompense", "Rewards")}</a><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="#/${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
  <button data-action="bag" aria-label="${t("Coș", "Bag")}">${icon("M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4")}<span id="count">${amount()}</span></button>
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
 }
@@ -158,7 +155,7 @@ function specs(i){
  const rows=[[t("Dimensiuni","Dimensions"),s.dimensions],[t("Greutate","Weight"),s.weight],[t("Capacitate carduri","Card capacity"),s.cards],[t("Material","Material"),s.material],[t("Origine","Origin"),s.origin],[t("Construcție","Construction"),i<4?constructionOptions(i).join(" / "):t("La cerere","On request")],[t("Tehnologie","Technology"),i===4?"NFC / RFID":techOptions(i).join(" / ")]].filter(x=>x[1]);
  return `<details class="specs"><summary>${t("Specificații tehnice","Technical specifications")}</summary><dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl><div class="performance-build"><span>✓ ${t("Construcție monobloc, fără cusături","Seamless monobloc construction")}</span><span>✓ ${t("Curățare cu apă rece și săpun","Clean with cold water and soap")}</span></div></details>`;
 }
-function info() {
+function info(showPromo) {
   const qa = [
     [
       t("Cum aleg punctul de ridicare?", "How do I choose a pickup point?"),
@@ -182,8 +179,8 @@ function info() {
       ),
     ],
   ];
-  return `<section id="design" class="split"><div class="macro"></div><article><h2>SHIELD PRO</h2><p>${t("Rotește ușor portofelul. Pe negrul mat, lumina trece de la o fațetă la alta și desenează de fiecare dată un alt relief.", "Turn the wallet slightly. Light moves from one matte black facet to the next, revealing a different pattern with every turn.")}</p><a class="line" href="${url("pro")}">${t("Vezi modelul", "View model")} ${arrow}</a></article></section>
- <section class="craft-editorial"><article><h2>THE DESIGN</h2><p>${t("Geometria scutului definește silueta SHIELD.","The shield geometry defines the SHIELD silhouette.")}</p></article><article><h2>THE MATERIAL</h2><p>${t("CARBON, ORIGINAL și GRANITE. Trei finisaje distincte.","CARBON, ORIGINAL and GRANITE. Three distinct finishes.")}</p></article><article><h2>THE CRAFT</h2><p>${t("Explorează configurațiile și personalizarea SIGNATURE și BESPOKE.","Explore configurations and SIGNATURE and BESPOKE personalisation.")}</p></article></section>
+  return `${showPromo?`<section id="design" class="split"><div class="macro"></div><article><h2>SHIELD PRO</h2><p>${t("Rotește ușor portofelul. Pe negrul mat, lumina trece de la o fațetă la alta și desenează de fiecare dată un alt relief.", "Turn the wallet slightly. Light moves from one matte black facet to the next, revealing a different pattern with every turn.")}</p><a class="line" href="${url("pro")}">${t("Vezi modelul", "View model")} ${arrow}</a></article></section>`:""}
+ <section ${showPromo?"":'id="design"'} class="craft-editorial"><article><h2>THE DESIGN</h2><p>${t("Geometria scutului definește silueta SHIELD.","The shield geometry defines the SHIELD silhouette.")}</p></article><article><h2>THE MATERIAL</h2><p>${t("CARBON, ORIGINAL și GRANITE. Trei finisaje distincte.","CARBON, ORIGINAL and GRANITE. Three distinct finishes.")}</p></article><article><h2>THE CRAFT</h2><p>${t("Explorează configurațiile și personalizarea SIGNATURE și BESPOKE.","Explore configurations and SIGNATURE and BESPOKE personalisation.")}</p></article></section>
  <section id="delivery" class="split"><article><small>${t("Livrare în România și Europa", "Delivery in Romania and Europe")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la punctul Packeta ales, în țările disponibile în rețea.", "Collect your parcel at your chosen Packeta pickup point in supported countries.")}</p></article>
  <div id="faq">${qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
 }
@@ -301,7 +298,7 @@ function legalLinks() {
   </div>`;
 }
 function rewardsSection(){
- return `<section id="rewards" class="rewards"><div class="rewards-intro"><h2>SHIELD REWARDS</h2></div><div class="reward-grid"><article><strong>10%</strong><h3>FEEDBACK</h3><p>${t("Împărtășește-ne experiența ta cu SHIELD, sincer, indiferent dacă este pozitivă sau negativă.","Share your honest SHIELD experience, positive or negative.")}</p></article><article><strong>25%</strong><h3>RECYCLE</h3><p>${t("Predă un portofel SHIELD vechi pentru recuperare. Te contactăm pentru a stabili predarea.","Return your old SHIELD wallet for recovery. We contact you to arrange the return.")}</p></article></div>
+ return `<section id="rewards" class="rewards"><div class="rewards-intro"><h2>${t("RECOMPENSE SHIELD", "SHIELD REWARDS")}</h2></div><div class="reward-grid"><article><strong>10%</strong><h3>FEEDBACK</h3><p>${t("Împărtășește-ne experiența ta cu SHIELD, sincer, indiferent dacă este pozitivă sau negativă.","Share your honest SHIELD experience, positive or negative.")}</p></article><article><strong>25%</strong><h3>RECYCLE</h3><p>${t("Predă un portofel SHIELD vechi pentru recuperare. Te contactăm pentru a stabili predarea.","Return your old SHIELD wallet for recovery. We contact you to arrange the return.")}</p></article></div>
  <form id="reward-form"><h3>${t("Solicită recompensa","Request your reward")}</h3><div class="reward-fields"><label>${t("Nume complet","Full name")}<input name="name" autocomplete="name" minlength="2" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="160" required></label><label>${t("Telefon","Phone")}<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+40 7xx xxx xxx" required></label></div>
  <fieldset><legend>${t("Alege o recompensă","Choose your reward")}</legend><label class="reward-choice"><input type="radio" name="kind" value="feedback" required> FEEDBACK · 10%</label><label class="reward-choice"><input type="radio" name="kind" value="recycle" required> RECYCLE · 25%</label></fieldset>
  <div id="reward-feedback" hidden><label>${t("Feedbackul tău","Your feedback")}<textarea name="feedback" rows="7" disabled placeholder="${t("Spune-ne ce ți-a plăcut și ce putem îmbunătăți.","Tell us what you liked and what we could improve.")}"></textarea></label></div>
@@ -331,7 +328,7 @@ function render() {
     "<main>" +
     (page==="authenticity"?`<section><h1>${t("Verifică autenticitatea","Verify authenticity")}</h1><form id="certificate-form"><label>${t("Cod certificat","Certificate code")}<input name="code" maxlength="36" required></label><button class="cta">${t("Verifică","Verify")}</button></form><p id="certificate-result" role="status"></p></section>`:i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
     (i>=0?performanceSection(i):"") + collection() + compare() + (i<0&&page!=="authenticity"?performanceSection(1):"") +
-    info() + rewardsSection() +
+    info(i>=0) + rewardsSection() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
     `<a href="${url("authenticity")}">${t("Autenticitate","Authenticity")}</a>`+(shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><a href="' +
