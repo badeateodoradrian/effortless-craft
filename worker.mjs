@@ -72,7 +72,10 @@ export default {
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/"))
       return admin(request, env);
     const live = !!env.DB && env.ORDERS_ENABLED === "true";
-    if(url.pathname==="/api/rewards")return submitReward(request,env.DB);
+    if(url.pathname==="/api/rewards"){
+      if(request.method==="POST"&&!live)return reply({error:"closed"},503);
+      return submitReward(request,env.DB);
+    }
     if (url.pathname === "/api/status") return reply({ live });
     if(url.pathname==="/api/shop"&&request.method==="GET"){try{const shop=await commerce(env.DB);return reply({...shop,variants:shop.variants.map(({key,stock,hidden})=>({key,available:stock>0,hidden}))});}catch{return reply({error:"unavailable"},503);}}
     if(url.pathname==="/api/photo"&&request.method==="GET")return publicPhoto(env.DB,url.searchParams.get("key"));

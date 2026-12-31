@@ -111,7 +111,7 @@ function hero() {
  </div>
  <div class="hero-presentations"><img class="presentation-image" src="/presentation/overview-small.webp?v=gold" srcset="/presentation/overview-small.webp?v=gold 960w, /presentation/overview.webp?v=gold 1774w" sizes="(max-width: 800px) 90vw, 55vw" width="1774" height="1450" alt="${esc(t("SHIELD: design original, personalizare, fără logo și caracteristici de rezistență și întreținere","SHIELD: original design, personalisation, no logo, resistance and care features"))}" decoding="async" fetchpriority="high">
  ${en?`<p class="presentation-note" lang="en">Original design · Customisation · Discreet branding · Wear, water, solar and oil resistance · Seamless construction · Easy care. See SHIELD PERFORMANCE for ratings.</p>`:""}
- <p class="presentation-note">${aiDisclosure()} · ${t("Vizualizare bazată pe produs; nu reprezintă fotografii ale unor teste.","Product-based visualisation; not photographs of tests.")}</p></div>`;
+ <p class="presentation-note">${aiDisclosure()} · ${t("Prezentare ilustrativă a designului și caracteristicilor SHIELD.","Illustrative presentation of SHIELD design and features.")}</p></div>`;
 }
 
 function technologySection() {
@@ -313,7 +313,7 @@ function rewardsSection(){
  <div id="reward-destination" hidden aria-live="polite"><h3>${t("easybox de returnare","Return easybox")}</h3><p id="return-locker"></p><p>${t("Nu depune portofelul înainte de a primi instrucțiunile de expediere și codul de acces.","Do not deposit the wallet before receiving the shipping instructions and access code.")}</p></div>
  <p class="reward-terms">${t("Pentru clienții SHIELD. Codul se emite după verificarea achiziției și a feedbackului sau după primirea portofelului. Un cod individual, valabil 180 de zile, pentru o singură comandă, necumulabil; exclude BESPOKE. Costul predării se confirmă înainte de expediere. O solicitare per tip și adresă de email.","For SHIELD customers. A code is issued after purchase and feedback verification or receipt of the wallet. Individual code, valid 180 days for one order, not combinable; excludes BESPOKE. Return shipping cost is confirmed before dispatch. One request per type and email address.")}</p>
  <label class="reward-choice"><input name="privacy" type="checkbox" required><span>${t("Am citit","I have read")} <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","the Privacy Policy")}</a>. ${t("Datele sunt folosite exclusiv pentru verificarea și gestionarea solicitării.","Details are used solely to verify and manage this request.")}</span></label>
- <div hidden aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><button class="cta" type="submit">${t("Trimite solicitarea","Submit request")}${arrow}</button><p id="reward-result" role="status" aria-live="polite"></p></form></section>`;
+ <div hidden aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><button class="cta" type="submit" ${live?"":"disabled"}>${t("Trimite solicitarea","Submit request")}${arrow}</button><p id="reward-result" role="status" aria-live="polite">${live?"":t("Solicitările de recompense sunt momentan indisponibile.","Reward requests are currently unavailable.")}</p></form></section>`;
 }
 function bindRewards(){
  const f=$("#reward-form");if(!f)return;
@@ -321,7 +321,7 @@ function bindRewards(){
  const sync=()=>{const kind=f.querySelector("[name=kind]:checked")?.value;feedbackBox.hidden=kind!=="feedback";feedback.disabled=kind!=="feedback";feedback.required=kind==="feedback";destination.hidden=kind!=="recycle";
  if(kind==="recycle"){locker.textContent=t("Se verifică punctul de returnare…","Checking return point…");fetch("/api/rewards",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{locker.textContent=d.destination?d.destination.name+" · "+d.destination.address:t("Punctul easybox va fi comunicat după confirmarea solicitării.","The return easybox will be provided after confirmation.");}).catch(()=>{locker.textContent=t("Punctul easybox va fi comunicat după confirmarea solicitării.","The return easybox will be provided after confirmation.");});}};
  f.querySelectorAll("[name=kind]").forEach(r=>r.addEventListener("change",sync));sync();
- f.onsubmit=async e=>{e.preventDefault();const button=f.querySelector("button"),out=f.querySelector("#reward-result"),raw=Object.fromEntries(new FormData(f));button.disabled=true;
+ f.onsubmit=async e=>{e.preventDefault();if(!live)return;const button=f.querySelector("button"),out=f.querySelector("#reward-result"),raw=Object.fromEntries(new FormData(f));button.disabled=true;
  try{const r=await fetch("/api/rewards",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...raw,lang:t("ro","en"),privacy:raw.privacy==="on"}),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();f.reset();sync();out.textContent=t("Solicitarea a fost înregistrată. Te contactăm pentru verificare.","Request received. We will contact you to verify it.");}catch{out.textContent=t("Solicitarea nu a putut fi transmisă. Verifică datele și reîncearcă.","Could not submit. Check your details and retry.");}finally{button.disabled=false;}};
 }
 function render() {
@@ -613,6 +613,9 @@ if (location.protocol !== "file:")
     .then((r) => r.json())
     .then((data) => {
       live = data.live === true;
+      const rewardButton=$("#reward-form button[type=submit]"), rewardResult=$("#reward-result");
+      if(rewardButton)rewardButton.disabled=!live;
+      if(live&&rewardResult)rewardResult.textContent="";
     })
     .catch(() => {});
 
