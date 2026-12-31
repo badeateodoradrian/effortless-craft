@@ -109,7 +109,7 @@ function hero() {
    <h1>SHIELD</h1>
    <a class="discover" href="${url("collection")}">${t("Descoperă colecția","Explore the collection")}${arrow}</a>
  </div>
- <div class="hero-presentations"><img class="presentation-image" src="/presentation/overview-small.webp" srcset="/presentation/overview-small.webp 960w, /presentation/overview.webp 1774w" sizes="(max-width: 800px) 90vw, 55vw" width="1774" height="1450" alt="${esc(t("SHIELD: design original, personalizare, fără logo și caracteristici de rezistență și întreținere","SHIELD: original design, personalisation, no logo, resistance and care features"))}" decoding="async" fetchpriority="high">
+ <div class="hero-presentations"><img class="presentation-image" src="/presentation/overview-small.webp?v=gold" srcset="/presentation/overview-small.webp?v=gold 960w, /presentation/overview.webp?v=gold 1774w" sizes="(max-width: 800px) 90vw, 55vw" width="1774" height="1450" alt="${esc(t("SHIELD: design original, personalizare, fără logo și caracteristici de rezistență și întreținere","SHIELD: original design, personalisation, no logo, resistance and care features"))}" decoding="async" fetchpriority="high">
  ${en?`<p class="presentation-note" lang="en">Original design · Customisation · Discreet branding · Wear, water, solar and oil resistance · Seamless construction · Easy care. See SHIELD PERFORMANCE for ratings.</p>`:""}
  <p class="presentation-note">${aiDisclosure()} · ${t("Vizualizare bazată pe produs; nu reprezintă fotografii ale unor teste.","Product-based visualisation; not photographs of tests.")}</p></div>`;
 }
