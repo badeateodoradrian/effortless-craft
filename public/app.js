@@ -47,8 +47,12 @@ function deliveryLabel(mode){
     preorder:t("Precomandă · 7–14 zile","Preorder · 7–14 days")
   })[mode]||t("Termen la confirmare","Lead time on confirmation");
 }
-function deliveryInfo(i){
-  return `<span class="delivery-info" data-delivery-model="${ids[i]}">${t("Durată de livrare","Delivery time")}: <strong>${deliveryLabel(availability[ids[i]])}</strong></span>`;
+function deliveryInfo(i,c=null){
+ const v=c?variantStatus(i,c):null;
+ return `<span class="delivery-info" data-delivery-model="${ids[i]}" ${c?`data-delivery-variant="${esc([ids[i].toUpperCase(),c.construction,c.finish,c.hardware].join("-"))}"`:""}>${t("Durată de livrare","Delivery time")}: <strong>${v?.hidden||v?.available===false?t("Indisponibil","Unavailable"):deliveryLabel(v?.mode||availability[ids[i]])}</strong></span>`;
+}
+function refreshDeliveryText(){
+ for(const el of document.querySelectorAll("[data-delivery-model]")){const v=shop.variants.find(v=>v.key===el.dataset.deliveryVariant);el.querySelector("strong").textContent=v?.hidden||v?.available===false?t("Indisponibil","Unavailable"):deliveryLabel(v?.mode||availability[el.dataset.deliveryModel]);}
 }
 async function refreshDelivery(){
   try{
@@ -58,7 +62,7 @@ async function refreshDelivery(){
     if(!Array.isArray(products))return;
     availability=Object.create(null);
     for(const p of products){const model=String(p.sku).toLowerCase();if(ids.includes(model)&&deliveryModes.includes(p.mode))availability[model]=p.mode;}
-    for(const el of document.querySelectorAll("[data-delivery-model]"))el.querySelector("strong").textContent=deliveryLabel(availability[el.dataset.deliveryModel]);
+    refreshDeliveryText();
   }catch{}
 }
 const money = (x) =>
@@ -259,7 +263,7 @@ function product(i) {
    </div>
    <article><a class="back" href="${url("collection")}">← ${t("Colecție","Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1>
    ${standard?`<h3 class="configured-price">${money(prices[i])}</h3>`:`<p>${t("Personalizare integrală, realizată pe bază de ofertă individuală.","Fully personalised, made to an individual quote.")}</p>`}
-   ${deliveryInfo(i)}
+   ${deliveryInfo(i,config)}
    ${esc(shop.products.find(p=>p.sku===ids[i].toUpperCase())?.specs?.[en?"descriptionEn":"descriptionRo"]||"")}
    <div class="configurator" data-model="${i}" aria-label="${t("Configurează portofelul","Configure your wallet")}">
    ${standard?optionGroup("construction",t("Construcție","Construction"),constructionOptions(i),config.construction,thicknessLabel)+optionGroup("finish",t("Finisaj","Surface finish"),finishes,config.finish):""}
@@ -296,6 +300,7 @@ document.addEventListener("change",e=>{
   $("#config-error").textContent="";
   try{localStorage.setItem(configStore,JSON.stringify(configurations));}catch{}
   updatePreview(i);
+  const delivery=document.querySelector(".configured-product [data-delivery-model]");if(delivery){delivery.dataset.deliveryVariant=[ids[i].toUpperCase(),c.construction,c.finish,c.hardware].join("-");refreshDeliveryText();}
   if(input.name==="finish")updatePerformance(i,c.finish);
   if(!variantAllowed(i,c))$("#config-error").textContent=t("Această combinație este indisponibilă.","This combination is unavailable.");
 });
@@ -431,7 +436,7 @@ function viewBag() {
     !amount()
       ? `<p>${t("Coșul este gol.", "Your bag is empty.")}</p>${more}`
       : bag
-          .map((l,i)=>`<div class="row configured-row">${bagPhoto(l)}<div><b>${nameOf(ids.indexOf(l.model))}</b>${!galleryFor(ids.indexOf(l.model),l)?.exterior&&l.model!=="bespoke"?aiCaption():""}<p class="cart-config">${esc(configurationSummary(l))}</p>${deliveryInfo(ids.indexOf(l.model))}<div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
+          .map((l,i)=>`<div class="row configured-row">${bagPhoto(l)}<div><b>${nameOf(ids.indexOf(l.model))}</b>${!galleryFor(ids.indexOf(l.model),l)?.exterior&&l.model!=="bespoke"?aiCaption():""}<p class="cart-config">${esc(configurationSummary(l))}</p>${deliveryInfo(ids.indexOf(l.model),l)}<div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
           .join("") +
           `<p>${shipping()} · ${payment()}</p><div class="discount-row"><label>${t("Cod de reducere","Discount code")}<input id="discount-code" maxlength="24" value="${esc(discountCode)}"></label><button data-action="discount">${t("Aplică","Apply")}</button></div><p id="discount-status" role="status">${discountPercent?discountPercent+"%":""}</p><h3>Total &nbsp; ${money(total())}</h3>
  <button class="cta" data-action="checkout">${t("Finalizează comanda", "Checkout")}${arrow}</button>${more}`,
@@ -446,7 +451,7 @@ function checkout(quote) {
   show(
     quote ? money(null) : t("Comandă", "Checkout"),
     `
- <div class="checkout-config">${quote?`<b>SHIELD BESPOKE</b><p>${t("Finisaj capse","Hardware finish")}: ${configurations[4].hardware}</p><p>${esc(configurations[4].custom.map(c=>c.option).join(" · "))}</p>${deliveryInfo(4)}`:bag.map(l=>`<p><b>${l.quantity} × ${nameOf(ids.indexOf(l.model))}</b><br><span class="cart-config">${esc(configurationSummary(l))}</span>${deliveryInfo(ids.indexOf(l.model))}</p>`).join("")}</div>
+ <div class="checkout-config">${quote?`<b>SHIELD BESPOKE</b><p>${t("Finisaj capse","Hardware finish")}: ${configurations[4].hardware}</p><p>${esc(configurations[4].custom.map(c=>c.option).join(" · "))}</p>${deliveryInfo(4)}`:bag.map(l=>`<p><b>${l.quantity} × ${nameOf(ids.indexOf(l.model))}</b><br><span class="cart-config">${esc(configurationSummary(l))}</span>${deliveryInfo(ids.indexOf(l.model),l)}</p>`).join("")}</div>
  <p class="notice">${live ? t("Datele sunt folosite pentru procesarea solicitării.", "Details are used to process your request.") : t("Preluarea comenzilor este momentan indisponibilă.", "Order submission is currently unavailable.")}</p>
  <form method="dialog">
  ${field("customer", t("Nume complet", "Full name"), "text", "name")}

@@ -13,6 +13,7 @@ const run=(db,sql,...args)=>db.prepare(sql).bind(...args).run();
 export async function ensureStudio(db){
  for(const sql of [
  "CREATE TABLE IF NOT EXISTS studio_jobs (id TEXT PRIMARY KEY, stage TEXT NOT NULL, config TEXT NOT NULL, tracking TEXT UNIQUE NOT NULL, approval TEXT UNIQUE NOT NULL, decision TEXT NOT NULL DEFAULT 'pending', updated TEXT DEFAULT CURRENT_TIMESTAMP)",
+ "CREATE TABLE IF NOT EXISTS studio_job_images (job_id TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(job_id,kind))",
  "CREATE TABLE IF NOT EXISTS studio_materials (id TEXT PRIMARY KEY, name TEXT NOT NULL, unit TEXT NOT NULL, quantity REAL NOT NULL, minimum REAL NOT NULL, price REAL NOT NULL, lot TEXT NOT NULL)",
  "CREATE TABLE IF NOT EXISTS studio_recipes (sku TEXT PRIMARY KEY, config TEXT NOT NULL)",
  "CREATE TABLE IF NOT EXISTS studio_passports (id TEXT PRIMARY KEY, serial TEXT UNIQUE NOT NULL, sku TEXT NOT NULL, config TEXT NOT NULL, public_code TEXT UNIQUE NOT NULL, issued TEXT DEFAULT CURRENT_TIMESTAMP)",
@@ -40,12 +41,18 @@ export async function studioAdmin(req,db,body){
  await ensureStudio(db);
  const u=new URL(req.url),a=u.pathname.split("/").pop();
  if(req.method==="GET"){
+  if(a==="image"){
+   const id=u.searchParams.get("id"),kind=u.searchParams.get("kind");
+   if(!uuid(id)||!["qc","design"].includes(kind))return fail();
+   const r=await first(db,"SELECT data FROM studio_job_images WHERE job_id=? AND kind=?",id,kind);
+   return r?photoReply(r.data):json({},404);
+  }
   if(a==="overview"){
    const days=[7,30,90,365].includes(+u.searchParams.get("days"))?+u.searchParams.get("days"):30;
    const page=Math.max(0,Math.min(100000,parseInt(u.searchParams.get("page")||"0",10)||0));
    const [orders,jobs,materials,recipes,passports,profiles,history,withdrawals,settings,videos,stats]=await Promise.all([
     list(db,"SELECT * FROM orders ORDER BY created_at DESC,id LIMIT 50 OFFSET ?",page*50),
-    list(db,"SELECT * FROM studio_jobs ORDER BY updated DESC LIMIT 500"),
+    list(db,"SELECT j.*, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='qc') AS qc_photo, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='design') AS design_photo FROM studio_jobs j ORDER BY updated DESC LIMIT 500"),
     list(db,"SELECT * FROM studio_materials ORDER BY name"),
     list(db,"SELECT * FROM studio_recipes"),
     list(db,"SELECT * FROM studio_passports ORDER BY issued DESC LIMIT 500"),
@@ -60,20 +67,27 @@ export async function studioAdmin(req,db,body){
   }
   if(a==="export"){
    const table=u.searchParams.get("table");
-   const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_audit","studio_withdrawals","studio_settings","studio_videos","reward_requests","reward_feedback","reward_destination"];
+   const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_audit","studio_withdrawals","studio_settings","studio_videos","reward_requests","reward_feedback","reward_destination"];
    if(!allowed.includes(table))return fail();
    const offset=Math.max(0,Math.min(1000000,parseInt(u.searchParams.get("offset")||"0",10)||0));
-   try{return json({table,offset,rows:await list(db,"SELECT * FROM "+table+" ORDER BY rowid LIMIT 20 OFFSET ?",offset)});}catch{return json({error:"unavailable"},503);}
+   const limit=["shop_photos","studio_job_images","reward_feedback"].includes(table)?1:20;
+   try{const exists=await first(db,"SELECT name FROM sqlite_master WHERE type='table' AND name=?",table);if(!exists)return json({table,offset,limit,rows:[]});return json({table,offset,limit,rows:await list(db,"SELECT * FROM "+table+" ORDER BY rowid LIMIT ? OFFSET ?",limit,offset)});}catch{return json({error:"unavailable"},503);}
   }
   return json({},404);
  }
  if(req.method!=="POST")return json({},405);
- const d=await body(req,40000);if(!d||typeof d!=="object")return fail();
+ const d=await body(req,a==="image"?720000:40000);if(!d||typeof d!=="object")return fail();
  let target="";
  if(a==="job"){
   if(!uuid(d.id)||!stages.includes(d.stage)||!await first(db,"SELECT id FROM orders WHERE id=?",d.id)||!str(d.lot,160)||!str(d.notes,2000)||!str(d.design,2000)||typeof d.qc!=="boolean"||!d.costs||costs.some(k=>!number(d.costs[k])))return fail();
   const cfg={lot:d.lot,notes:d.notes,design:d.design,qc:d.qc,costs:Object.fromEntries(costs.map(k=>[k,d.costs[k]]))};
   await run(db,"INSERT INTO studio_jobs(id,stage,config,tracking,approval) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET stage=excluded.stage,decision=CASE WHEN json_extract(studio_jobs.config,'$.design')<>json_extract(excluded.config,'$.design') THEN 'pending' ELSE studio_jobs.decision END,config=excluded.config,updated=CURRENT_TIMESTAMP",d.id,d.stage,JSON.stringify(cfg),random(),random());target=d.id;
+ }else if(a==="image"){
+  if(!uuid(d.id)||!["qc","design"].includes(d.kind)||!await first(db,"SELECT id FROM studio_jobs WHERE id=?",d.id)||!validPhoto(d.data))return fail();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(d.data))),b=>b.toString(16).padStart(2,"0")).join("");
+  const statements=[db.prepare("INSERT INTO studio_job_images VALUES(?,?,?,?) ON CONFLICT(job_id,kind) DO UPDATE SET data=excluded.data,hash=excluded.hash").bind(d.id,d.kind,d.data,hash)];
+  if(d.kind==="design")statements.push(db.prepare("UPDATE studio_jobs SET decision='pending',updated=CURRENT_TIMESTAMP WHERE id=?").bind(d.id));
+  if(typeof db.batch==="function")await db.batch(statements);else for(const statement of statements)await statement.run();target=d.id;
  }else if(a==="material"){
   if(!uuid(d.id)||!str(d.name,120)||!d.name.trim()||!str(d.unit,20)||!d.unit.trim()||!str(d.lot,120)||![d.quantity,d.minimum,d.price].every(number))return fail();
   await run(db,"INSERT INTO studio_materials VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,unit=excluded.unit,quantity=excluded.quantity,minimum=excluded.minimum,price=excluded.price,lot=excluded.lot",d.id,d.name,d.unit,d.quantity,d.minimum,d.price,d.lot);target=d.id;
@@ -100,6 +114,8 @@ export async function studioAdmin(req,db,body){
  }else return json({},404);
  await run(db,"INSERT INTO studio_audit(event,target) VALUES(?,?)",a,target);return ok();
 }
+function validPhoto(s){if(!str(s,700000)||! /^[A-Za-z0-9+/]+={0,2}$/.test(s))return false;try{const b=atob(s);return b.length<=525000&&b.slice(0,4)==="RIFF"&&b.slice(8,12)==="WEBP";}catch{return false;}}
+function photoReply(s){return new Response(Uint8Array.from(atob(s),x=>x.charCodeAt(0)),{headers:{"Content-Type":"image/webp","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex"}});}
 export async function studioPublic(req,db,readBody){
  const u=new URL(req.url),type=u.pathname.split("/").pop();
  if(!db)return json({},503);
@@ -108,15 +124,16 @@ export async function studioPublic(req,db,readBody){
  const key=u.searchParams.get("key");if(!token(key))return json({},404);
  if(req.method==="GET"){
   if(type==="tracking"){const r=await first(db,"SELECT o.status,o.created_at,j.stage FROM studio_jobs j JOIN orders o ON o.id=j.id WHERE j.tracking=?",key);return json(r||{},r?200:404);}
-  if(type==="approval"){const r=await first(db,"SELECT config,decision FROM studio_jobs WHERE approval=?",key);return json(r?{design:JSON.parse(r.config).design,decision:r.decision}:{},r?200:404);}
+  if(type==="approval"){const r=await first(db,"SELECT j.config,j.decision,i.hash AS revision FROM studio_jobs j LEFT JOIN studio_job_images i ON i.job_id=j.id AND i.kind='design' WHERE j.approval=?",key);return json(r?{design:JSON.parse(r.config).design,decision:r.decision,revision:r.revision||""}:{},r?200:404);}
+  if(type==="approval-photo"){const r=await first(db,"SELECT i.data FROM studio_jobs j JOIN studio_job_images i ON i.job_id=j.id AND i.kind='design' WHERE j.approval=?",key);return r?photoReply(r.data):json({},404);}
   if(type==="passport"){const r=await first(db,"SELECT serial,sku,issued FROM studio_passports WHERE public_code=?",key);return json(r||{},r?200:404);}
   if(type==="profile"||type==="edit"){const r=await first(db,type==="edit"?"SELECT config,active FROM studio_profiles WHERE edit_code=?":"SELECT config FROM studio_profiles WHERE public_code=? AND active=1",key);return json(r?{...JSON.parse(r.config),...(type==="edit"?{active:!!r.active}:{})}:{},r?200:404);}
  }
  if(req.method!=="POST"||req.headers.get("Origin")!==u.origin)return json({},403);
  const d=await readBody(req,10000);if(!d)return fail();
  if(type==="approval"){
-  if(!["approved","revision"].includes(d.decision)||!str(d.design,2000))return fail();
-  const r=await run(db,"UPDATE studio_jobs SET decision=?,updated=CURRENT_TIMESTAMP WHERE approval=? AND decision='pending' AND json_extract(config,'$.design')=? AND json_extract(config,'$.design')<>''",d.decision,key,d.design);return json({ok:r.meta.changes===1},r.meta.changes===1?200:409);
+  if(!["approved","revision"].includes(d.decision)||!str(d.design,2000)||!(d.revision===undefined||d.revision===""||token(d.revision)))return fail();
+  const r=await run(db,"UPDATE studio_jobs SET decision=?,updated=CURRENT_TIMESTAMP WHERE approval=? AND decision='pending' AND json_extract(config,'$.design')=? AND (json_extract(config,'$.design')<>'' OR EXISTS(SELECT 1 FROM studio_job_images WHERE job_id=studio_jobs.id AND kind='design')) AND COALESCE((SELECT hash FROM studio_job_images WHERE job_id=studio_jobs.id AND kind='design'),'')=?",d.decision,key,d.design,d.revision||"");return json({ok:r.meta.changes===1},r.meta.changes===1?200:409);
  }
  if(type==="edit"){
   const cfg=profile(d);if(!cfg||typeof d.active!=="boolean")return fail();

@@ -38,3 +38,13 @@ assert.equal((await commerce(db)).products[1].performance.CARBON.wear,3);
 updated.CARBON.wear=6;assert.equal(normalizePerformance(updated),null);
 assert.equal(await saveCommerce(db,"product",{sku:"CORE",price:125,cost:40,hidden:false,specs:{},performance:updated}),false);
 console.log("Catalog, stock atomicity, discounts, certificate, photo and privacy tests passed");
+
+assert(await saveCommerce(db,"variant",{key:"CORE-FLEX-ORIGINAL-STEEL",stock:0,hidden:false,mode:"made_to_order"}));
+assert.equal((await commerce(db)).variants.find(v=>v.key==="CORE-FLEX-ORIGINAL-STEEL").mode,"made_to_order");
+sql.prepare("UPDATE orders SET status='confirmed' WHERE id=?").run(id2);
+assert.equal(sql.prepare("SELECT stock FROM shop_variants WHERE key=?").get("CORE-FLEX-ORIGINAL-STEEL").stock,0);
+assert.equal(await saveCommerce(db,"variant",{key:"CORE-FLEX-ORIGINAL-STEEL",stock:0,hidden:false,mode:"bad"}),false);
+const id3=crypto.randomUUID();sql.prepare("INSERT INTO orders(id,kind,lang,customer,email,phone,details,total_ron) VALUES(?,?,?,?,?,?,?,?)").run(id3,"order","ro","Test","test@example.com","+40700000000",detail,250);
+assert(await saveCommerce(db,"variant",{key:"CORE-FLEX-ORIGINAL-STEEL",stock:0,hidden:false,mode:"in_stock"}));
+assert.throws(()=>sql.prepare("UPDATE orders SET status='confirmed' WHERE id=?").run(id3),/variant_stock/);
+console.log("Variant delivery mode and zero-stock made-to-order confirmed.");

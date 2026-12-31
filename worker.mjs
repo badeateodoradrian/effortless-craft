@@ -79,7 +79,7 @@ export default {
       return submitReward(request,env.DB);
     }
     if (url.pathname === "/api/status") return reply({ live });
-    if(url.pathname==="/api/shop"&&request.method==="GET"){try{const shop=await commerce(env.DB);return reply({...shop,variants:shop.variants.map(({key,stock,hidden})=>({key,available:stock>0,hidden}))});}catch{return reply({error:"unavailable"},503);}}
+    if(url.pathname==="/api/shop"&&request.method==="GET"){try{const shop=await commerce(env.DB);return reply({...shop,variants:shop.variants.map(({key,stock,hidden,mode})=>({key,available:stock>0||mode!=="in_stock",hidden,mode}))});}catch{return reply({error:"unavailable"},503);}}
     if(url.pathname==="/api/photo"&&request.method==="GET")return publicPhoto(env.DB,url.searchParams.get("key"));
     if(url.pathname==="/api/certificate"&&request.method==="GET"){const result=await certificate(env.DB,url.searchParams.get("code"));return reply(result||{},result?200:404);}
     if(url.pathname==="/api/discount"&&request.method==="GET"){const code=url.searchParams.get("code");const result=code?.startsWith("SR-")?await rewardDiscount(env.DB,code):await discount(env.DB,code);return reply(result||{},result?200:404);}
@@ -148,7 +148,7 @@ export default {
         const p=shop.products.find(p=>p.sku===item.model);
         const key=variantKey(item),v=shop.variants.find(x=>x.key===key);
         counts[key]=(counts[key]||0)+item.quantity;
-        if(!p||p.hidden||v?.hidden||(v&&counts[key]>v.stock))return reply({error:"stock"},409);
+        if(!p||p.hidden||v?.hidden||(v&&v.mode==="in_stock"&&counts[key]>v.stock))return reply({error:"stock"},409);
         item.price=p.price;subtotal+=item.quantity*p.price;
         if(p.cost===null)costKnown=false;else cost+=item.quantity*p.cost;
        }

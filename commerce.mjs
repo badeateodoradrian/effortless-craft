@@ -1,5 +1,5 @@
 import {defaultPerformance,normalizePerformance} from "./public/performance.mjs";
-import {modelIds,modelPrices,constructionOptions,finishes,hardwareFinishes,normalizeLine} from "./public/configuration.mjs";
+import {modelIds,modelPrices,constructionOptions,finishes,hardwareFinishes,normalizeLine,deliveryModes} from "./public/configuration.mjs";
 const skus=modelIds.map(x=>x.toUpperCase());
 const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 const str=(v,max)=>typeof v==="string"&&v.length<=max&&!v.includes("\0");
@@ -10,29 +10,35 @@ export async function ensureCommerce(db){
  for(const sql of [
  "CREATE TABLE IF NOT EXISTS shop_products (sku TEXT PRIMARY KEY, config TEXT NOT NULL)",
  "CREATE TABLE IF NOT EXISTS shop_variants (key TEXT PRIMARY KEY, stock INTEGER NOT NULL CHECK(stock>=0), hidden INTEGER NOT NULL DEFAULT 0)",
+ "CREATE TABLE IF NOT EXISTS shop_variant_modes (key TEXT PRIMARY KEY, mode TEXT NOT NULL CHECK(mode IN ('in_stock','made_to_order','preorder')))",
  "CREATE TABLE IF NOT EXISTS shop_photos (key TEXT PRIMARY KEY, data TEXT NOT NULL)",
  "CREATE TABLE IF NOT EXISTS shop_settings (id INTEGER PRIMARY KEY CHECK(id=1), cfg TEXT NOT NULL)",
  "CREATE TABLE IF NOT EXISTS shop_discounts (code TEXT PRIMARY KEY, percent INTEGER NOT NULL CHECK(percent BETWEEN 1 AND 90), active INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS shop_certificates (code TEXT PRIMARY KEY, sku TEXT NOT NULL, serial TEXT UNIQUE NOT NULL, issued TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
- "CREATE TABLE IF NOT EXISTS shop_stock_applied (id TEXT PRIMARY KEY)",
+ "CREATE TABLE IF NOT EXISTS shop_stock_applied (id TEXT PRIMARY KEY)"
+ ])await db.prepare(sql).run();
  // First confirmation consumes tracked stock once. Entire status update and stock debit are atomic in SQLite.
- `CREATE TRIGGER IF NOT EXISTS shop_confirm_stock AFTER UPDATE OF status ON orders
+ const trigger=`CREATE TRIGGER IF NOT EXISTS shop_confirm_stock AFTER UPDATE OF status ON orders
  WHEN NEW.kind='order' AND OLD.status NOT IN ('confirmed','packing','shipped','delivered') AND NEW.status IN ('confirmed','packing','shipped','delivered')
  AND NOT EXISTS(SELECT 1 FROM shop_stock_applied WHERE id=NEW.id)
  BEGIN
  SELECT CASE WHEN EXISTS(SELECT 1 FROM shop_variants v JOIN (
  SELECT upper(json_extract(value,'$.model'))||'-'||json_extract(value,'$.construction')||'-'||json_extract(value,'$.finish')||'-'||json_extract(value,'$.hardware') AS k,SUM(json_extract(value,'$.quantity')) AS qty FROM json_each(NEW.details,'$.items') GROUP BY k
- ) q ON q.k=v.key WHERE q.qty>v.stock OR v.hidden=1) THEN RAISE(ABORT,'variant_stock') END;
- UPDATE shop_variants SET stock=stock-(SELECT SUM(json_extract(value,'$.quantity')) FROM json_each(NEW.details,'$.items') WHERE upper(json_extract(value,'$.model'))||'-'||json_extract(value,'$.construction')||'-'||json_extract(value,'$.finish')||'-'||json_extract(value,'$.hardware')=shop_variants.key) WHERE key IN (SELECT upper(json_extract(value,'$.model'))||'-'||json_extract(value,'$.construction')||'-'||json_extract(value,'$.finish')||'-'||json_extract(value,'$.hardware') FROM json_each(NEW.details,'$.items'));
+ ) q ON q.k=v.key WHERE (q.qty>v.stock AND COALESCE((SELECT mode FROM shop_variant_modes WHERE key=v.key),'in_stock')='in_stock') OR v.hidden=1) THEN RAISE(ABORT,'variant_stock') END;
+ UPDATE shop_variants SET stock=MAX(0,stock-(SELECT SUM(json_extract(value,'$.quantity')) FROM json_each(NEW.details,'$.items') WHERE upper(json_extract(value,'$.model'))||'-'||json_extract(value,'$.construction')||'-'||json_extract(value,'$.finish')||'-'||json_extract(value,'$.hardware')=shop_variants.key)) WHERE key IN (SELECT upper(json_extract(value,'$.model'))||'-'||json_extract(value,'$.construction')||'-'||json_extract(value,'$.finish')||'-'||json_extract(value,'$.hardware') FROM json_each(NEW.details,'$.items'));
  UPDATE product_availability SET stock=MAX(0,stock-COALESCE((SELECT SUM(json_extract(value,'$.quantity')) FROM json_each(NEW.details,'$.items') WHERE upper(json_extract(value,'$.model'))=sku AND NOT EXISTS(SELECT 1 FROM shop_variants WHERE key=upper(json_extract(value,'$.model'))||'-'||json_extract(value,'$.construction')||'-'||json_extract(value,'$.finish')||'-'||json_extract(value,'$.hardware'))),0));
  INSERT INTO shop_stock_applied(id) VALUES(NEW.id);
- END`
- ])await db.prepare(sql).run();
+ END`;
+ const current=await db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='shop_confirm_stock'").first();
+ if(!current||!current.sql.includes("shop_variant_modes")){
+  const statements=[db.prepare("DROP TRIGGER IF EXISTS shop_confirm_stock"),db.prepare(trigger)];
+  if(typeof db.batch==="function")await db.batch(statements);else for(const statement of statements)await statement.run();
+ }
 }
 export async function commerce(db,privateView=false){
  await ensureCommerce(db);
  const [p,v,ph,s]=await Promise.all([
- db.prepare("SELECT sku,config FROM shop_products").all(),db.prepare("SELECT key,stock,hidden FROM shop_variants").all(),db.prepare("SELECT key FROM shop_photos").all(),db.prepare("SELECT cfg FROM shop_settings WHERE id=1").first()]);
+ db.prepare("SELECT sku,config FROM shop_products").all(),db.prepare("SELECT v.key,v.stock,v.hidden,COALESCE(m.mode,'in_stock') AS mode FROM shop_variants v LEFT JOIN shop_variant_modes m ON v.key=m.key").all(),db.prepare("SELECT key FROM shop_photos").all(),db.prepare("SELECT cfg FROM shop_settings WHERE id=1").first()]);
  const products=skus.map((sku,i)=>{const a=JSON.parse(p.results.find(x=>x.sku===sku)?.config||"{}");return {sku,price:a.price??modelPrices[i],hidden:!!a.hidden,specs:a.specs||{},performance:normalizePerformance(a.performance)||defaultPerformance(sku),...(privateView?{cost:a.cost??null}:{} )}});
  const settings=JSON.parse(s?.cfg||"{}");
  const result={products,variants:v.results.map(x=>({...x,hidden:!!x.hidden})),photos:ph.results.map(x=>x.key),settings};
@@ -50,8 +56,10 @@ export async function saveCommerce(db,action,d){
  const performance=d.performance===undefined?(normalizePerformance(JSON.parse(old?.config||"{}").performance)||defaultPerformance(d.sku)):normalizePerformance(d.performance);if(!performance)return false;
  sql="INSERT INTO shop_products VALUES(?,?) ON CONFLICT(sku) DO UPDATE SET config=excluded.config";args=[d.sku,JSON.stringify({price:d.price,cost:d.cost,hidden:d.hidden,specs,performance})];
  }else if(action==="variant"){
- if(!validVariant(d.key)||!int(d.stock,0,100000)||typeof d.hidden!=="boolean")return false;
- sql="INSERT INTO shop_variants VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET stock=excluded.stock,hidden=excluded.hidden";args=[d.key,d.stock,+d.hidden];
+ if(!validVariant(d.key)||!int(d.stock,0,100000)||typeof d.hidden!=="boolean"||(d.mode!==undefined&&!deliveryModes.includes(d.mode)))return false;
+ const statements=[db.prepare("INSERT INTO shop_variants VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET stock=excluded.stock,hidden=excluded.hidden").bind(d.key,d.stock,+d.hidden)];
+ if(d.mode!==undefined)statements.push(db.prepare("INSERT INTO shop_variant_modes VALUES(?,?) ON CONFLICT(key) DO UPDATE SET mode=excluded.mode").bind(d.key,d.mode));
+ if(typeof db.batch==="function")await db.batch(statements);else for(const statement of statements)await statement.run();return true;
  }else if(action==="settings"){
  if(!str(d.whatsapp,16)||!(d.whatsapp===""||/^\+[1-9]\d{6,14}$/.test(d.whatsapp))||typeof d.gift!=="boolean")return false;
  sql="INSERT INTO shop_settings VALUES(1,?) ON CONFLICT(id) DO UPDATE SET cfg=excluded.cfg";args=[JSON.stringify({whatsapp:d.whatsapp,gift:d.gift})];
@@ -86,3 +94,4 @@ export async function discount(db,code){
  if(typeof code!=="string"||! /^[A-Z0-9_-]{3,24}$/.test(code))return null;
  await ensureCommerce(db);return await db.prepare("SELECT percent FROM shop_discounts WHERE code=? AND active=1").bind(code).first()||null;
 }
+
