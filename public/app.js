@@ -80,6 +80,8 @@ const listPhoto=i=>realPhoto(i)?`<img class="photo collection-real" src="${esc(r
 const bespokeSilhouette=()=>`<div class="photo bespoke-silhouette" role="img" aria-label="${t("SHIELD BESPOKE · Siluetă de scut cu semnul întrebării","SHIELD BESPOKE · Shield silhouette with a question mark")}" style="display:grid;place-items:center;container-type:inline-size;background:radial-gradient(ellipse at 50% 43%,#3a3a39 0%,#1a1a1a 52%,#090909 100%);overflow:hidden"><div aria-hidden="true" style="position:relative;width:53%;aspect-ratio:0.76;filter:drop-shadow(0 13px 15px #000b);display:grid;place-items:center"><div style="position:absolute;inset:0;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#777 0%,#353535 22%,#171717 70%,#555 100%)"></div><div style="position:absolute;inset:2px;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#171717,#080808 58%,#121212)"></div><span style="position:relative;color:#e5e2dc;font-size:clamp(28px,24cqw,170px);font-weight:500;line-height:1;text-shadow:0 3px 14px #000">?</span></div></div>`;
 const photo = (i) => i===4?bespokeSilhouette():
   `<div class="photo p${i}" role="img" aria-label="${nameOf(i)} · ${t("imagine de concept", "concept rendering")}"></div>`;
+const aiDisclosure = () => t("Ilustrație generată cu AI","AI-generated illustration");
+const aiCaption = () => `<span class="ai-disclosure">${aiDisclosure()}</span>`;
 const concept = () =>
   t(
     "Imagini de concept. Finisajele finale pot varia.",
@@ -87,6 +89,7 @@ const concept = () =>
   );
 const nav = () =>
   [
+    ["technology", t("Tehnologie", "Technology")],
     ["collection", t("Colecție", "Collection")],
     ["compare",t("Compară","Compare")],
     ["rewards", t("Recompense", "Rewards")],
@@ -108,12 +111,21 @@ function hero() {
  </div>
  <div class="hero-presentations"><img class="presentation-image" src="/presentation/overview-small.webp" srcset="/presentation/overview-small.webp 960w, /presentation/overview.webp 1774w" sizes="(max-width: 800px) 90vw, 55vw" width="1774" height="1450" alt="${esc(t("SHIELD: design original, personalizare, fără logo și caracteristici de rezistență și întreținere","SHIELD: original design, personalisation, no logo, resistance and care features"))}" decoding="async" fetchpriority="high">
  ${en?`<p class="presentation-note" lang="en">Original design · Customisation · Discreet branding · Wear, water, solar and oil resistance · Seamless construction · Easy care. See SHIELD PERFORMANCE for ratings.</p>`:""}
- <p class="presentation-note">${t("Vizualizări de prezentare bazate pe produs; nu reprezintă fotografii ale unor teste.","Product-based illustrative visualisations; not photographs of tests.")}</p></div>`;
+ <p class="presentation-note">${aiDisclosure()} · ${t("Vizualizare bazată pe produs; nu reprezintă fotografii ale unor teste.","Product-based visualisation; not photographs of tests.")}</p></div>`;
 }
 
+function technologySection() {
+  const visuals = [
+    ["rfid", "Protecție RFID", "RFID protection", "Integrated shielding against unwanted contactless card scans. Discreet protection."],
+    ["overprinting", "OVERPRINTING", "OVERPRINTING", "Technology embedded in the wallet during manufacture. RFID or NFC, your choice."],
+    ["nfc", "NFC TAG", "NFC TAG", "Turn your wallet into a digital business card. Share contact details, a website or social media with an NFC-enabled phone."]
+  ];
+  return `<section id="technology" aria-labelledby="technology-title"><h2 id="technology-title">${t("Tehnologie","Technology")}</h2>
+  <div class="technology-grid">${visuals.map(([file,ro,eng,description])=>`<figure class="technology-card"><img src="/presentation/${file}.webp" width="1122" height="1402" loading="lazy" decoding="async" alt="${esc(t(ro,eng))}"><figcaption>${aiCaption()}${en?`<p class="technology-translation" lang="en">${esc(description)} <span>PRO · SIGNATURE · BESPOKE</span></p>`:""}</figcaption></figure>`).join("")}</div></section>`;
+}
 function collection() {
   return `<section id="collection"><h2>${t("Colecția", "The collection")} </h2>
- <div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
+ <div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}${!realPhoto(i)&&i!==4?aiCaption():""}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
 }
 function compare(){
  const items=ids.map((_,i)=>i).filter(modelVisible);
@@ -175,7 +187,7 @@ function info(showPromo) {
       ),
     ],
   ];
-  return `${showPromo?`<section id="design" class="split"><div class="macro"></div><article><h2>SHIELD PRO</h2><p>${t("Rotește ușor portofelul. Pe negrul mat, lumina trece de la o fațetă la alta și desenează de fiecare dată un alt relief.", "Turn the wallet slightly. Light moves from one matte black facet to the next, revealing a different pattern with every turn.")}</p><a class="line" href="${url("pro")}">${t("Vezi modelul", "View model")} ${arrow}</a></article></section>`:""}
+  return `${showPromo?`<section id="design" class="split"><div class="macro" role="img" aria-label="${t("Ilustrație a modelului SHIELD PRO","SHIELD PRO illustration")}">${aiCaption()}</div><article><h2>SHIELD PRO</h2><p>${t("Rotește ușor portofelul. Pe negrul mat, lumina trece de la o fațetă la alta și desenează de fiecare dată un alt relief.", "Turn the wallet slightly. Light moves from one matte black facet to the next, revealing a different pattern with every turn.")}</p><a class="line" href="${url("pro")}">${t("Vezi modelul", "View model")} ${arrow}</a></article></section>`:""}
  <section ${showPromo?"":'id="design"'} class="craft-editorial"><article><h2>THE DESIGN</h2><p>${t("Geometria scutului definește silueta SHIELD.","The shield geometry defines the SHIELD silhouette.")}</p></article><article><h2>THE MATERIAL</h2><p>${t("CARBON, ORIGINAL și GRANITE. Trei finisaje distincte.","CARBON, ORIGINAL and GRANITE. Three distinct finishes.")}</p></article><article><h2>THE CRAFT</h2><p>${t("Explorează configurațiile și personalizarea SIGNATURE și BESPOKE.","Explore configurations and SIGNATURE and BESPOKE personalisation.")}</p></article></section>
  <section id="delivery" class="split"><article><small>${t("Livrare în România și Europa", "Delivery in Romania and Europe")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la punctul Packeta ales, în țările disponibile în rețea.", "Collect your parcel at your chosen Packeta pickup point in supported countries.")}</p></article>
  <div id="faq">${qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
@@ -323,7 +335,7 @@ function render() {
     header(page) +
     "<main>" +
     (i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
-    (i>=0?performanceSection(i):"") + collection() + compare() + (i<0?performanceSection(1):"") +
+    (i>=0?performanceSection(i):technologySection()) + collection() + compare() + (i<0?performanceSection(1):"") +
     info(i>=0) + rewardsSection() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
@@ -334,7 +346,7 @@ function render() {
     "</a></footer>";
   if(i>=0&&modelVisible(i))updatePreview(i);
   bindRewards();
-  if (["collection", "compare", "design", "delivery", "faq", "rewards"].includes(page))
+  if (["technology", "collection", "compare", "design", "delivery", "faq", "rewards"].includes(page))
     $("#" + page).scrollIntoView();
   else window.scrollTo(0, 0);
 }
@@ -410,7 +422,7 @@ function viewBag() {
     !amount()
       ? `<p>${t("Coșul este gol.", "Your bag is empty.")}</p>${more}`
       : bag
-          .map((l,i)=>`<div class="row configured-row">${bagPhoto(l)}<div><b>${nameOf(ids.indexOf(l.model))}</b><p class="cart-config">${esc(configurationSummary(l))}</p>${deliveryInfo(ids.indexOf(l.model))}<div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
+          .map((l,i)=>`<div class="row configured-row">${bagPhoto(l)}<div><b>${nameOf(ids.indexOf(l.model))}</b>${!galleryFor(ids.indexOf(l.model),l)?.exterior&&l.model!=="bespoke"?aiCaption():""}<p class="cart-config">${esc(configurationSummary(l))}</p>${deliveryInfo(ids.indexOf(l.model))}<div class="qty"><button data-action="minus" data-i="${i}" aria-label="-1">−</button>${l.quantity}<button data-action="plus" data-i="${i}" ${bag.filter(x=>x.model===l.model).reduce((n,x)=>n+x.quantity,0)>=10?"disabled":""} aria-label="+1">+</button></div></div><b>${money(l.quantity*prices[ids.indexOf(l.model)])}</b></div>`)
           .join("") +
           `<p>${shipping()} · ${payment()}</p><div class="discount-row"><label>${t("Cod de reducere","Discount code")}<input id="discount-code" maxlength="24" value="${esc(discountCode)}"></label><button data-action="discount">${t("Aplică","Apply")}</button></div><p id="discount-status" role="status">${discountPercent?discountPercent+"%":""}</p><h3>Total &nbsp; ${money(total())}</h3>
  <button class="cta" data-action="checkout">${t("Finalizează comanda", "Checkout")}${arrow}</button>${more}`,

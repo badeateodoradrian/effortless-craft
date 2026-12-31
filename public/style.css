@@ -835,3 +835,14 @@ main h1,main h2,main h3,dialog h2,dialog h3,.copy .maker,.model strong,.model>sp
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .reward-choice input,.gift-choice input{accent-color:var(--accent)}
 .store-legal a:hover,.store-legal a:focus-visible,.checkout-legal a:hover{color:var(--accent)}
+
+/* Technology campaign and readable AI disclosures */
+#technology{scroll-margin-top:165px}
+.technology-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.3vw,24px);align-items:start}
+.technology-card{margin:0;min-width:0}
+.technology-card img{display:block;width:100%;height:auto;aspect-ratio:1122/1402;object-fit:contain;background:#090909;border:1px solid #30291e;border-radius:4px}
+.technology-card figcaption{margin-top:5px;text-align:center}
+.ai-disclosure{display:block;color:#a8a8a8!important;font-size:12px!important;font-weight:400!important;line-height:1.45;letter-spacing:normal;text-transform:none}
+.model .ai-disclosure{margin:5px 0 0}.macro{position:relative}.macro .ai-disclosure{position:absolute;bottom:8px;right:8px;background:#090909d9;padding:3px 6px;border-radius:2px}.configured-row .ai-disclosure{margin-top:4px}
+.technology-translation{margin-top:7px;font-size:14px;line-height:1.5;text-align:left}.technology-translation span{display:block;color:var(--accent);font-size:12px;margin-top:4px}
+@media(max-width:800px){#technology{scroll-margin-top:145px}.technology-grid{grid-template-columns:minmax(0,1fr);gap:22px}.technology-card{width:100%;max-width:560px;justify-self:center}}
