@@ -76,7 +76,8 @@ const payment = () => t("Plată ramburs", "Pay on pickup");
 const benefits = () =>
   `<div class="benefits"><span>${truck}${shipping()}</span><span>${card}${payment()}</span></div>`;
 const realPhoto=(i,c=defaults(i))=>i===4?undefined:galleryFor(i,c)?.exterior;
-const listPhoto=i=>realPhoto(i)?`<img class="photo collection-real" src="${esc(realPhoto(i))}" alt="${nameOf(i)} · ${defaults(i).finish} · ${defaults(i).hardware}" width="1100" height="1100" loading="lazy">`:photo(i);
+const artPhoto=(i,c=defaults(i))=>i===4?undefined:galleryFor(i,c)?.artistic;
+const listPhoto=i=>(artPhoto(i)||realPhoto(i))?`<img class="photo collection-real ${artPhoto(i)?"collection-art":""}" src="${esc(artPhoto(i)||realPhoto(i))}" alt="${nameOf(i)} · ${defaults(i).finish} · ${defaults(i).hardware}" width="1100" height="1100" loading="lazy">`:photo(i);
 const bespokeSilhouette=()=>`<div class="photo bespoke-silhouette" role="img" aria-label="${t("SHIELD BESPOKE · Siluetă de scut cu semnul întrebării","SHIELD BESPOKE · Shield silhouette with a question mark")}" style="display:grid;place-items:center;container-type:inline-size;background:radial-gradient(ellipse at 50% 43%,#3a3a39 0%,#1a1a1a 52%,#090909 100%);overflow:hidden"><div aria-hidden="true" style="position:relative;width:53%;aspect-ratio:0.76;filter:drop-shadow(0 13px 15px #000b);display:grid;place-items:center"><div style="position:absolute;inset:0;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#777 0%,#353535 22%,#171717 70%,#555 100%)"></div><div style="position:absolute;inset:2px;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#171717,#080808 58%,#121212)"></div><span style="position:relative;color:#e5e2dc;font-size:clamp(28px,24cqw,170px);font-weight:500;line-height:1;text-shadow:0 3px 14px #000">?</span></div></div>`;
 const photo = (i) => i===4?bespokeSilhouette():
   `<div class="photo p${i}" role="img" aria-label="${nameOf(i)} · ${t("imagine de concept", "concept rendering")}"></div>`;
@@ -125,7 +126,7 @@ function technologySection() {
 }
 function collection() {
   return `<section id="collection"><h2>${t("Colecția", "The collection")} </h2>
- <div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}${!realPhoto(i)&&i!==4?aiCaption():""}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
+ <div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}${(artPhoto(i)||!realPhoto(i))&&i!==4?aiCaption():""}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
 }
 function compare(){
  const items=ids.map((_,i)=>i).filter(modelVisible);
@@ -210,7 +211,7 @@ function customFields(i,config){
   <div class="config-options custom-options">${personalisations.map(option=>`<label class="config-choice"><input type="checkbox" name="custom-option" value="${option}" ${config.custom.some(c=>c.option===option)?"checked":config.custom.length>=max?"disabled":""}><span title="${personalLabel(option)}">${option==="CUTOUT"?t("CUTOUT / RECESS · decupare / adâncitură","CUTOUT / RECESS"):option}</span></label>`).join("")}</div>
   <p class="config-hint">${i===3?t("Alege maximum două opțiuni incluse în preț. Te contactăm pentru detalii.","Choose up to two options included in the price. We contact you for details."):t("Selectează opțiunile dorite. Te contactăm pentru ofertă și detalii.","Select the options you want. We contact you to agree the quote and details.")}</p></fieldset>`;
 }
-function previewMarkup(i,config,view="exterior"){
+function previewMarkup(i,config,view="artistic"){
   if(i===4)return `<div class="variant-stage">${bespokeSilhouette()}</div>`;
   const key=photoKey(ids[i],config);
   const gallery=galleryFor(i,config);
@@ -218,18 +219,18 @@ function previewMarkup(i,config,view="exterior"){
   const exact=!config.custom.length&&variantPhotos[key];
   const source=gallery?gallery[currentView]:exact;
   const label=t("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");
-  const photoLabel=gallery?t("Fotografie de referință","Reference photograph")+" · "+config.finish+" · "+currentView:t("Fotografie configurație","Configuration photo");
+  const photoLabel=currentView==="artistic"?aiDisclosure()+" · "+t("Prezentare artistică","Artistic presentation")+" · "+config.finish+" · "+config.hardware:gallery?t("Fotografie de referință","Reference photograph")+" · "+config.finish+" · "+({exterior:t("Exterior","Exterior"),interior:t("Interior","Interior"),profile:t("Profil","Profile"),detail:t("Detaliu","Detail"),packaging:t("Ambalaj","Packaging")})[currentView]:t("Fotografie configurație","Configuration photo");
   const spec=[i===4?null:thicknessLabel(config.construction),i===4?null:config.finish,config.hardware,technologyLabel(config.technology),...config.custom.map(v=>v.option)].filter(Boolean).join(" · ");
-  return `<div class="variant-stage ${source?"has-photo":""} ${gallery?"original-gallery":""}">
-    ${source?`<img tabindex="0" role="button" class="variant-image" src="${esc(source)}" alt="${esc(gallery?nameOf(i)+" · "+photoLabel:nameOf(i)+" · "+spec)}" width="1100" height="1100" decoding="async">`:""}
+  return `<div class="variant-stage ${source?"has-photo":""} ${gallery?"original-gallery":""} ${currentView==="artistic"?"artistic-gallery":""}">
+    ${source?`<img tabindex="0" role="button" class="variant-image" data-view="${currentView}" src="${esc(source)}" alt="${esc(gallery?nameOf(i)+" · "+photoLabel:nameOf(i)+" · "+spec)}" width="1100" height="1100" decoding="async">`:""}
     <div class="variant-illustration ${config.finish.toLowerCase()} ${config.hardware.toLowerCase()} ${config.construction.toLowerCase()}" role="img" aria-label="${esc(nameOf(i)+" · "+spec+" · "+label)}">
       <div class="variant-shadow"></div><div class="wallet-side"></div><div class="wallet-face"><i class="wallet-snap top"></i><i class="wallet-snap bottom"></i></div>
     </div>
-    ${gallery?`<div class="gallery-controls" role="group" aria-label="${t("Fotografii produs","Product photographs")}">${Object.keys(gallery).map(v=>`<button type="button" data-action="gallery-view" data-i="${i}" data-view="${v}" aria-pressed="${v===currentView}"><img src="${esc(gallery[v])}" alt="" loading="lazy" width="64" height="64"><span>${({exterior:t("Exterior","Exterior"),interior:t("Interior","Interior"),profile:t("Profil","Profile"),detail:t("Detaliu","Detail"),packaging:t("Ambalaj","Packaging")})[v]}</span></button>`).join("")}</div>`:""}
+    ${gallery?`<div class="gallery-controls" role="group" aria-label="${t("Galerie produs","Product gallery")}">${Object.keys(gallery).map(v=>`<button type="button" data-action="gallery-view" data-i="${i}" data-view="${v}" aria-pressed="${v===currentView}"><img src="${esc(gallery[v])}" alt="" loading="lazy" width="64" height="64"><span>${({artistic:t("Prezentare artistică","Artistic view"),exterior:t("Exterior real","Real exterior"),interior:t("Interior real","Real interior"),profile:t("Profil","Profile"),detail:t("Detaliu","Detail"),packaging:t("Ambalaj","Packaging")})[v]}</span></button>`).join("")}</div>`:""}
     <div class="variant-caption"><span>${source?photoLabel:label}</span><strong>${esc(spec)}</strong></div>
   </div>`;
 }
-function updatePreview(i,view="exterior",focus=false){
+function updatePreview(i,view="artistic",focus=false){
   const el=$("#variant-preview"); if(!el)return;
   el.innerHTML=previewMarkup(i,configurations[i],view);
   const img=el.querySelector(".variant-image");
@@ -601,7 +602,7 @@ window.addEventListener("hashchange", render);
 async function loadShop(){
  try{const r=await fetch("/api/shop",{cache:"no-store"});if(!r.ok)return;const next=await r.json();if(!Array.isArray(next.products))return;shop=next;prices=ids.map((id,i)=>shop.products.find(p=>p.sku===id.toUpperCase())?.price??defaultPrices[i]);if(!modal.open)render();refreshDelivery();}catch{}
 }
-document.addEventListener("click",e=>{const img=e.target.closest("#variant-preview .variant-image");if(img)show(t("Fotografie produs","Product photograph"),`<img class="zoom-photo" src="${esc(img.getAttribute("src"))}" alt="${esc(img.alt)}">`);});
+document.addEventListener("click",e=>{const img=e.target.closest("#variant-preview .variant-image");if(img)show(img.dataset.view==="artistic"?aiDisclosure():t("Fotografie produs","Product photograph"),`<img class="zoom-photo" src="${esc(img.getAttribute("src"))}" alt="${esc(img.alt)}">`);});
 document.addEventListener("keydown",e=>{if(e.target.matches?.("#variant-preview .variant-image")&&["Enter"," "].includes(e.key)){e.preventDefault();e.target.click();}});
 let swipe=null;document.addEventListener("touchstart",e=>{if(e.target.closest("#variant-preview"))swipe={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
 document.addEventListener("touchend",e=>{if(!swipe)return;const dx=e.changedTouches[0].clientX-swipe.x,dy=e.changedTouches[0].clientY-swipe.y;swipe=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy))return;const buttons=[...document.querySelectorAll(".gallery-controls button")],index=buttons.findIndex(b=>b.getAttribute("aria-pressed")==="true");if(buttons.length>1)buttons[(index+(dx<0?1:buttons.length-1))%buttons.length].click();},{passive:true});

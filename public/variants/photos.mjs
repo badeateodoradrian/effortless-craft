@@ -7,5 +7,5 @@ const hardware=Object.freeze({BRONZE:"bronze",NICKEL:"nickel",STEEL:"steel"});
 export function finishGallery(model,config){
   if(!["core","pro","signature"].includes(model)||!Object.hasOwn(referenceFinishes,config.finish)||!Object.hasOwn(hardware,config.hardware))return null;
   const dir="/variants/"+referenceFinishes[config.finish]+"/";
-  return {exterior:dir+hardware[config.hardware]+".webp",interior:dir+"interior.webp"};
+  return {artistic:dir+"art-"+hardware[config.hardware]+".webp",exterior:dir+hardware[config.hardware]+".webp",interior:dir+"interior.webp"};
 }

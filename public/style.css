@@ -846,3 +846,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 .model .ai-disclosure{margin:5px 0 0}.macro{position:relative}.macro .ai-disclosure{position:absolute;bottom:8px;right:8px;background:#090909d9;padding:3px 6px;border-radius:2px}.configured-row .ai-disclosure{margin-top:4px}
 .technology-translation{margin-top:7px;font-size:14px;line-height:1.5;text-align:left}.technology-translation span{display:block;color:var(--accent);font-size:12px;margin-top:4px}
 @media(max-width:800px){#technology{scroll-margin-top:145px}.technology-grid{grid-template-columns:minmax(0,1fr);gap:22px}.technology-card{width:100%;max-width:560px;justify-self:center}}
+
+/* Artistic gallery views use the dark brand background while real images stay on white. */
+.collection-art,.artistic-gallery.has-photo .variant-image{background:#090909}
+.gallery-controls button{flex:1 1 80px;max-width:170px;min-width:0;padding:8px 6px;text-align:center;line-height:1.3}
