@@ -31,7 +31,8 @@ const cod = {
 };
 let data,
   tab = "orders",
-  filter = "";
+  filter = "", currentPage=0;
+const dashboardPath=()=> "dashboard?page="+currentPage+"&q="+encodeURIComponent(filter);
 async function api(name, deviceData) {
   const r = await fetch("/admin/api/" + name, {
     method: deviceData === undefined ? "GET" : "POST",
@@ -84,7 +85,7 @@ function login(error = "") {
 }
 async function load() {
   try {
-    data = await api("dashboard");
+    data = await api(dashboardPath());
     render();
   } catch (e) {
     login(message(e));
@@ -175,9 +176,10 @@ async function resizePhoto(file){
  const bitmap=await createImageBitmap(file);
  try{const canvas=document.createElement("canvas"),ratio=Math.min(1,1100/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);let result=canvas.toDataURL("image/webp",.82);if(result.length>700000)result=canvas.toDataURL("image/webp",.62);if(!result.startsWith("data:image/webp;base64,")||result.length>700000)throw Error("invalid");return result.split(",")[1];}finally{bitmap.close();}
 }
-function exportCsv(){
+async function exportCsv(){
+ const orders=[];try{for(let offset=0;;offset+=20){const chunk=await api("studio/export?table=orders&offset="+offset);orders.push(...chunk.rows);if(chunk.rows.length<20)break;}}catch(e){alert(message(e));return;}
  const cell=v=>{let s=String(v??"");if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
- const rows=[["ID","Dată","Client","Email","Telefon","Stare","Total RON","Cost","Marjă brută estimată","AWB","Configurație"],...data.orders.map(o=>{const d=details(o);return [o.id,o.created_at,o.customer,o.email,o.phone,statuses[o.status],o.total_ron,d.cost,d.cost==null?"":o.total_ron-d.cost,o.awb,dispatchText(o)];})];
+ const rows=[["ID","Dată","Client","Email","Telefon","Stare","Total RON","Cost","Marjă brută estimată","AWB","Configurație"],...orders.map(o=>{const d=details(o);return [o.id,o.created_at,o.customer,o.email,o.phone,statuses[o.status],o.total_ron,d.cost,d.cost==null?"":o.total_ron-d.cost,o.awb,dispatchText(o)];})];
  const href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=href;a.download="shield-comenzi.csv";a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
 }
 function customers() {
@@ -197,7 +199,7 @@ async function loadRewards(){
 }
 function render() {
   const s = data.stats;
-  root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><button id="refresh">Actualizează</button><button id="export">Export Excel (CSV)</button><button id="notify">Notificări</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Preluare comenzi indisponibilă"} · Packeta manual</div><div class="cards">${[
+  root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><a class="primary" href="/admin/studio">EFFORTLESS CRAFT STUDIO</a><button id="refresh">Actualizează</button><button id="export">Export Excel (CSV)</button><button id="notify">Notificări</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Preluare comenzi indisponibilă"} · Packeta manual</div><div class="cards">${[
     ["Solicitări", s.count],
     ["Noi", s.fresh || 0],
     ["Valoare comenzi", money(s.total)],
@@ -222,9 +224,11 @@ function render() {
     )
     .join(
       "",
-    )}</nav><section id="panel">${tab === "orders" ? orders() : tab === "products" ? products() : tab === "catalog" ? shopEditor() : tab === "rewards" ? `<h2>SHIELD Rewards</h2><div id="reward-panel">Se încarcă…</div>` : tab === "customers" ? customers() : tab === "cash" ? `<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează manual starea rambursului în fiecare comandă pe baza extrasului/raportului curierului.</p>` : shipping()}</section>`;
+    )}</nav>${["orders","customers"].includes(tab)?`<div class="actions"><button id="prev-page" ${currentPage===0?"disabled":""}>Anterior</button><span>Pagina ${currentPage+1}</span><button id="next-page" ${(tab==="orders"?data.orders:data.customers).length<200?"disabled":""}>Următor</button></div>`:""}<section id="panel">${tab === "orders" ? orders() : tab === "products" ? products() : tab === "catalog" ? shopEditor() : tab === "rewards" ? `<h2>SHIELD Rewards</h2><div id="reward-panel">Se încarcă…</div>` : tab === "customers" ? customers() : tab === "cash" ? `<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează manual starea rambursului în fiecare comandă pe baza extrasului/raportului curierului.</p>` : shipping()}</section>`;
   if(tab==="rewards")loadRewards();
   root.querySelector("#refresh").onclick = load;
+  root.querySelector("#prev-page")?.addEventListener("click",()=>{currentPage=Math.max(0,currentPage-1);load();});
+  root.querySelector("#next-page")?.addEventListener("click",()=>{currentPage++;load();});
   root.querySelector("#export").onclick=exportCsv;
   root.querySelector("#notify").onclick=async()=>{if(!("Notification" in window)){alert("Notificările browserului nu sunt disponibile.");return;}const r=await Notification.requestPermission();alert(r==="granted"?"Notificări activate cât timp adminul este deschis.":"Notificările nu au fost autorizate.");};
   root.querySelectorAll("form[data-shop]").forEach(f=>f.onsubmit=async e=>{
@@ -236,7 +240,7 @@ function render() {
     if(action==="discount")payload={code:d.code.trim().toUpperCase(),percent:Number(d.percent),active:!!d.active};
     if(action==="photo")payload={key:[d.sku,d.finish,d.hardware,d.view].join("-"),data:await resizePhoto(d.file)};
     if(action==="certificate")payload={sku:d.sku,serial:d.serial.trim()};
-    const result=await api("shop/"+action,payload);if(!result.ok)throw Error("invalid");status.textContent="Salvat.";data=await api("dashboard");render();
+    const result=await api("shop/"+action,payload);if(!result.ok)throw Error("invalid");status.textContent="Salvat.";data=await api(dashboardPath());render();
    }catch(e){status.textContent=message(e);}finally{button.disabled=false;}
   });
   const vf=root.querySelector('form[data-shop="variant"]');
@@ -255,20 +259,12 @@ function render() {
   root.querySelectorAll("[data-tab]").forEach(
     (b) =>
       (b.onclick = () => {
-        tab = b.dataset.tab;
-        render();
+        tab = b.dataset.tab; currentPage=0;filter="";
+        load();
       }),
   );
   const search = root.querySelector("#filter");
-  if (search)
-    search.oninput = () => {
-      filter = search.value;
-      const cursor = search.selectionStart;
-      render();
-      const i = root.querySelector("#filter");
-      i.focus();
-      i.setSelectionRange(cursor, cursor);
-    };
+  if(search){search.placeholder="Caută în toate comenzile · Enter";search.onkeydown=e=>{if(e.key==="Enter"){filter=search.value;currentPage=0;load();}};search.onchange=()=>{filter=search.value;currentPage=0;load();};}
   root.querySelectorAll("form[data-id],form[data-sku]").forEach((f) => {
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -284,7 +280,7 @@ function render() {
           await api("stock", { sku: f.dataset.sku, stock: Number(d.stock), mode:d.mode });
         }
         status.textContent = "Salvat.";
-        data = await api("dashboard");
+        data = await api(dashboardPath());
       } catch (e) {
         status.textContent = message(e);
       } finally {
@@ -310,3 +306,4 @@ load();
 
 
 let lastFresh=null;setInterval(async()=>{if(!data)return;try{const next=await api("dashboard");const fresh=next.stats.fresh||0;if(lastFresh!==null&&fresh>lastFresh&&"Notification" in window&&Notification.permission==="granted")new Notification("EFFORTLESS CRAFT SHIELD",{body:"Ai solicitări noi."});lastFresh=fresh;}catch{}},30000);
+

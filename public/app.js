@@ -2,6 +2,9 @@ import {performanceMetrics,performanceFinishes,defaultPerformance,normalizePerfo
 import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
 import {variantPhotos,finishGallery} from "./variants/photos.mjs";
 "use strict";
+const direct=location.pathname.match(/^\/(ro|en)\/(air|core|pro|signature|bespoke)\/?$/);
+if(direct&&!location.hash)history.replaceState(null,"","/#/"+direct[1]+"/"+direct[2]+location.search);
+let productVideos={};
 const $ = (s) => document.querySelector(s);
 const modal = $("dialog");
 let en = false,
@@ -31,6 +34,10 @@ try {
   const saved = JSON.parse(sessionStorage.getItem("shield-configured"));
   bag = normalizeBag(saved) || [];
 } catch {}
+try {
+ const raw=new URLSearchParams(location.search||location.hash.split("?")[1]||"").get("config");
+ if(raw){const c=normalizeLine(JSON.parse(raw));if(c)configurations[ids.indexOf(c.model)]={...c};}
+}catch{}
 const esc = v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t = (ro, eng) => (en ? eng : ro);
 function deliveryLabel(mode){
@@ -126,7 +133,7 @@ function technologySection() {
 }
 function collection() {
   return `<section id="collection"><h2>${t("Colecția", "The collection")} </h2>
- <div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}${(artPhoto(i)||!realPhoto(i))&&i!==4?aiCaption():""}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
+ <div class="collection-guide"><button class="view-preview" data-action="recommend">${t("Găsește modelul potrivit","Find your model")} →</button></div><div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}${(artPhoto(i)||!realPhoto(i))&&i!==4?aiCaption():""}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
 }
 function compare(){
  const items=ids.map((_,i)=>i).filter(modelVisible);
@@ -248,6 +255,7 @@ function product(i) {
   return `<section class="split product configured-product">
    <div class="product-gallery"><div id="variant-preview">${previewMarkup(i,config)}</div>
 
+   ${productVideos[ids[i].toUpperCase()]?`<video class="product-video" controls playsinline preload="none" src="${esc(productVideos[ids[i].toUpperCase()])}"></video>`:""}
    </div>
    <article><a class="back" href="${url("collection")}">← ${t("Colecție","Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1>
    ${standard?`<h3 class="configured-price">${money(prices[i])}</h3>`:`<p>${t("Personalizare integrală, realizată pe bază de ofertă individuală.","Fully personalised, made to an individual quote.")}</p>`}
@@ -259,7 +267,7 @@ function product(i) {
    ${techOptions(i).length?optionGroup("technology",t("Tehnologie · o singură opțiune","Technology · choose one"),techOptions(i),config.technology,technologyLabel):""}
    ${i>=3?customFields(i,config):""}
    <p class="config-hint"><button type="button" class="view-preview" data-action="preview-scroll">${t("Vezi previzualizarea","View preview")} ↑</button></p>
-   <p class="config-error" id="config-error" role="alert">${variantAllowed(i,config)?"":t("Această combinație este indisponibilă.","This combination is unavailable.")}</p>
+   <p class="config-hint"><button type="button" class="view-preview" data-action="share-config" data-i="${i}">${t("Distribuie configurația","Share configuration")} ↗</button></p><p class="config-error" id="config-error" role="alert">${variantAllowed(i,config)?"":t("Această combinație este indisponibilă.","This combination is unavailable.")}</p>
    </div>
    ${standard?`<button class="cta" data-action="add" data-i="${i}">${t("Comandă","Order now")}${arrow}</button>${benefits()}`:`<button class="cta" data-action="quote" data-i="4">${money(null)}${arrow}</button>`}
    ${specs(i)}<div class="mobile-buy"><strong>${money(prices[i])}</strong><button class="cta" data-action="${standard?"add":"quote"}" data-i="${i}">${standard?t("Comandă","Order now"):money(null)}</button></div>
@@ -327,7 +335,7 @@ function bindRewards(){
 }
 function render() {
   if (modal.open) modal.close();
-  const [, lang, page = ""] = location.hash.split("/");
+  const [, lang, page = ""] = location.hash.split("?")[0].split("/");
   en = lang === "en";
   const i = ids.indexOf(page);
   document.documentElement.lang = t("ro", "en");
@@ -547,6 +555,10 @@ document.addEventListener("click", (e) => {
   if (!button || busy) return;
   const { action, i } = button.dataset;
   switch (action) {
+    case "recommend": {
+      show(t("Alege SHIELD","Choose your SHIELD"),`<div class="links">${[[0,t("Buget 69 lei","RON 69 budget")],[1,t("Model de zi cu zi","Everyday model")],[2,t("NFC sau protecție RFID","NFC or RFID protection")],[3,t("Personalizare de până la două opțiuni","Up to two personalisation choices")],[4,t("Configurație complet personalizată","Fully custom configuration")]].filter(([n])=>modelVisible(n)).map(([n,label])=>`<a href="${url(ids[n])}">${esc(label)} · ${nameOf(n)}</a>`).join("")}</div>`);
+      break;
+    }
     case "menu":
       show(t("Meniu", "Menu"), '<div class="links">' + nav() + "</div>");
       break;
@@ -556,6 +568,12 @@ document.addEventListener("click", (e) => {
     case "gallery-view": {
       const n=Number(i),config=configurations[n];
       if(config&&galleryFor(n,config)?.[button.dataset.view])updatePreview(n,button.dataset.view,true);
+      break;
+    }
+    case "share-config": {
+      const n=Number(i),c=normalizeLine({...configurations[n],model:ids[n],quantity:1});
+      const address=location.origin+"/"+t("ro","en")+"/"+ids[n]+(c?"?config="+encodeURIComponent(JSON.stringify(c)):"");
+      if(navigator.share){navigator.share({title:nameOf(n),url:address}).catch(()=>{});}else if(navigator.clipboard){navigator.clipboard.writeText(address).then(()=>{button.textContent=t("Link copiat","Link copied");}).catch(()=>prompt(t("Copiază linkul","Copy link"),address));}else prompt(t("Copiază linkul","Copy link"),address);
       break;
     }
     case "preview-scroll":
@@ -608,6 +626,7 @@ let swipe=null;document.addEventListener("touchstart",e=>{if(e.target.closest("#
 document.addEventListener("touchend",e=>{if(!swipe)return;const dx=e.changedTouches[0].clientX-swipe.x,dy=e.changedTouches[0].clientY-swipe.y;swipe=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy))return;const buttons=[...document.querySelectorAll(".gallery-controls button")],index=buttons.findIndex(b=>b.getAttribute("aria-pressed")==="true");if(buttons.length>1)buttons[(index+(dx<0?1:buttons.length-1))%buttons.length].click();},{passive:true});
 render();
 refreshDelivery();loadShop();
+fetch("/api/studio/videos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.videos){productVideos=Object.fromEntries(d.videos.map(v=>[v.sku,v.url]));if(Object.keys(productVideos).length&&!modal.open)render();}}).catch(()=>{});
 window.addEventListener("focus",refreshDelivery);
 if (location.protocol !== "file:")
   fetch("/api/status", { cache: "no-store" })
@@ -619,6 +638,7 @@ if (location.protocol !== "file:")
       if(live&&rewardResult)rewardResult.textContent="";
     })
     .catch(() => {});
+
 
 
 

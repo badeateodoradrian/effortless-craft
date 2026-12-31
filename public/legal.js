@@ -164,3 +164,18 @@ function render(){
 }
 window.addEventListener("hashchange",render);
 render();
+
+let sellerDetails=null;
+function showSeller(){
+ const el=document.getElementById("legal-content");if(!el||!sellerDetails||!sellerDetails.seller)return;
+ const lang=document.documentElement.lang==="en",page=location.hash.split("/")[2]||"terms";
+ if(!["terms","privacy","returns","form","warranty","delivery"].includes(page))return;
+ el.querySelector("#seller-information")?.remove();
+ const section=document.createElement("section");section.id="seller-information";
+ const heading=document.createElement("h2");heading.textContent=lang?"Seller information":"Datele vânzătorului";section.append(heading);
+ for(const [key,label] of Object.entries(lang?{seller:"Seller",registration:"Registration",address:"Address",returnAddress:"Return address",email:"Email",phone:"Phone"}:{seller:"Vânzător",registration:"Identificare",address:"Adresă",returnAddress:"Adresă retur",email:"Email",phone:"Telefon"})){if(sellerDetails[key]){const p=document.createElement("p");p.textContent=label+": "+sellerDetails[key];section.append(p);}}
+ el.querySelector("h1")?.after(section);
+ if(page==="terms"&&sellerDetails.seller&&sellerDetails.address&&sellerDetails.email&&sellerDetails.phone){const headings=[...el.querySelectorAll("h2")];const first=headings.find(h=>h.textContent==="EFFORTLESS CRAFT");if(first?.nextElementSibling)first.nextElementSibling.textContent=lang?"Independent design brand dedicated to original design and the SHIELD collection.":"Brand de design independent, dedicat creației originale și colecției SHIELD.";}
+}
+window.addEventListener("hashchange",showSeller);
+fetch("/api/studio/seller",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{sellerDetails=d;showSeller();}).catch(()=>{});

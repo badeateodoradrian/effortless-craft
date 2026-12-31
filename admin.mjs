@@ -1,3 +1,4 @@
+import {studioAdmin,audit,ensureStudio} from "./studio.mjs";
 import {rewardsList,reviewReward,rewardDestination,saveRewardDestination,rewardMessage} from "./rewards.mjs";
 import {commerce,saveCommerce,ensureCommerce} from "./commerce.mjs";
 import {inventory,saveInventory} from "./inventory.mjs";
@@ -63,7 +64,7 @@ async function authorised(req, secret) {
     return false;
   return equal(sig, await sign(secret, "session:" + expiry + "." + nonce));
 }
-async function body(req,limit=10000) {
+export async function body(req,limit=10000) {
   if (
     req.headers.get("Content-Type")?.split(";")[0] !== "application/json" ||
     !req.body
@@ -100,12 +101,13 @@ export async function admin(req, env) {
     path === "/admin/" ||
     path === "/admin/index.html" ||
     path === "/admin/admin.js" ||
-    path === "/admin/admin.css"
+    path === "/admin/admin.css" || ["/admin/studio","/admin/studio.html","/admin/studio.js","/admin/studio.css"].includes(path)
   ) {
     if (req.method !== "GET" && req.method !== "HEAD") return json({}, 405);
     const target = new URL(req.url);
     if (path === "/admin" || path === "/admin/")
       target.pathname = "/admin/";
+    if(path==="/admin/studio"||path==="/admin/studio.html")target.pathname="/admin/studio";
     const r = await env.ASSETS.fetch(new Request(target, req));
     const h = new Headers(r.headers);
     for (const [k, v] of Object.entries(headers)) h.set(k, v);
@@ -157,26 +159,31 @@ export async function admin(req, env) {
       });
     }
     if (!(await authorised(req, secret))) return json({ error: "auth" }, 401);
+    if (path.startsWith("/admin/api/studio/")) return await studioAdmin(req,env.DB,body);
     if (path === "/admin/api/logout" && method === "POST")
       return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
     if(path==="/admin/api/rewards"&&method==="GET")return json({requests:await rewardsList(env.DB),destination:await rewardDestination(env.DB)});
     if(path==="/admin/api/rewards/feedback"&&method==="GET"){const result=await rewardMessage(env.DB,new URL(req.url).searchParams.get("id"));return json(result||{},result?200:404);}
     if(path==="/admin/api/rewards"&&method==="POST"){const d=await body(req);const ok=d?.action==="destination"?await saveRewardDestination(env.DB,d):await reviewReward(env.DB,d);return json({ok},ok?200:409);}
     if (path === "/admin/api/dashboard" && method === "GET") {
+      const query=new URL(req.url).searchParams;
+      const page=Math.max(0,Math.min(100000,parseInt(query.get("page")||"0",10)||0));
+      const filter=(query.get("q")||"").slice(0,160).toLowerCase();
       const [orders, products, stats, customers, shop] = await Promise.all([
         env.DB.prepare(
-          "SELECT * FROM orders ORDER BY created_at DESC LIMIT 200",
-        ).all(),
+          "SELECT * FROM orders WHERE instr(lower(customer||' '||email||' '||phone||' '||awb||' '||id||' '||details),?)>0 OR ?='' ORDER BY created_at DESC,id LIMIT 200 OFFSET ?",
+        ).bind(filter,filter,page*200).all(),
         inventory(env.DB),
         env.DB.prepare(
           "SELECT COUNT(*) AS count, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN ('cancelled','returned') THEN total_ron ELSE 0 END),0) AS total, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='remitted' THEN total_ron ELSE 0 END),0) AS remitted, SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) AS fresh, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='collected' THEN total_ron ELSE 0 END),0) AS collected FROM orders",
         ).first(),
         env.DB.prepare(
-          "SELECT email, MAX(customer) AS customer, MAX(phone) AS phone, COUNT(*) AS requests FROM orders GROUP BY email ORDER BY MAX(created_at) DESC LIMIT 200",
-        ).all(),
+          "SELECT email, MAX(customer) AS customer, MAX(phone) AS phone, COUNT(*) AS requests FROM orders WHERE instr(lower(customer||' '||email||' '||phone),?)>0 OR ?='' GROUP BY email ORDER BY MAX(created_at) DESC,email LIMIT 200 OFFSET ?",
+        ).bind(filter,filter,page*200).all(),
         commerce(env.DB,true),
       ]);
       return json({
+        page,
         shop,
         orders: orders.results,
         products,
@@ -186,7 +193,7 @@ export async function admin(req, env) {
         shipping: "manual",
       });
     }
-    if(path.startsWith("/admin/api/shop/")&&method==="POST"){const action=path.split("/").pop();const d=await body(req,action==="photo"?720000:10000);const ok=await saveCommerce(env.DB,action,d);return json({ok},ok?200:400);}
+    if(path.startsWith("/admin/api/shop/")&&method==="POST"){const action=path.split("/").pop();const d=await body(req,action==="photo"?720000:10000);const ok=await saveCommerce(env.DB,action,d);if(ok)try{await audit(env.DB,"catalog:"+action,String(d.sku||d.key||d.code||"").slice(0,100));}catch{}return json({ok},ok?200:400);}
     if (path === "/admin/api/order" && method === "POST") {
       const d = await body(req);
       if (
@@ -199,6 +206,7 @@ export async function admin(req, env) {
       )
         return json({ error: "invalid" }, 400);
       await ensureCommerce(env.DB);
+      await ensureStudio(env.DB);
       let r;try {r= await env.DB.prepare(
         "UPDATE orders SET status=?,cod_status=?,awb=?,notes=? WHERE id=?",
       )
@@ -212,7 +220,7 @@ export async function admin(req, env) {
     if (path === "/admin/api/stock" && method === "POST") {
       const d = await body(req);
       if(!d || !(await saveInventory(env.DB,d))) return json({error:"invalid"},400);
-      return json({ok:true});
+      try{await audit(env.DB,"stock",d.sku);}catch{}return json({ok:true});
 
     }
     return json({}, 404);
@@ -220,5 +228,6 @@ export async function admin(req, env) {
     return json({ error: "unavailable" }, 503);
   }
 }
+
 
 

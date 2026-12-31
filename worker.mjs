@@ -1,7 +1,8 @@
 import {submitReward,rewardDiscount} from "./rewards.mjs";
 import {commerce,publicPhoto,certificate,discount,variantKey} from "./commerce.mjs";
 import {inventory} from "./inventory.mjs";
-import { admin } from "./admin.mjs";
+import {studioPublic} from "./studio.mjs";
+import { admin,body } from "./admin.mjs";
 import {modelIds,modelPrices,hardwareFinishes,normalizeBag,normalizeCustom,personalisations} from "./public/configuration.mjs";
 const countries = "ro,at,be,bg,hr,cy,cz,dk,ee,fi,fr,de,gr,hu,ie,it,lv,lt,lu,mt,nl,pl,pt,sk,si,es,se,gb,ch,no,is,li,al,ba,md,me,mk,rs,ua";
 const reply = (data, status = 200) =>
@@ -71,6 +72,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/"))
       return admin(request, env);
+    if(url.pathname.startsWith("/api/studio/")){try{return await studioPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
     const live = !!env.DB && env.ORDERS_ENABLED === "true";
     if(url.pathname==="/api/rewards"){
       if(request.method==="POST"&&!live)return reply({error:"closed"},503);
@@ -89,6 +91,20 @@ export default {
     if (url.pathname === "/api/locker-config") {
       const apiKey = env.PACKETA_WIDGET_KEY;
       return reply(valid(apiKey,16,16) ? { enabled:true, apiKey, countries } : { enabled:false });
+    }
+    if(request.method==="GET"&&url.pathname==="/robots.txt")return new Response("User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /studio\nSitemap: "+url.origin+"/sitemap.xml\n",{headers:{"Content-Type":"text/plain; charset=utf-8"}});
+    if(request.method==="GET"&&url.pathname==="/sitemap.xml"){
+      const paths=["/",...["ro","en"].flatMap(l=>modelIds.map(m=>"/"+l+"/"+m))];
+      return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(p=>"<url><loc>"+url.origin+p+"</loc></url>").join("")+"</urlset>",{headers:{"Content-Type":"application/xml; charset=utf-8"}});
+    }
+    const clean=url.pathname.match(/^\/(ro|en)\/(air|core|pro|signature|bespoke)\/?$/);
+    if(request.method==="GET"&&clean){
+      const asset=await env.ASSETS.fetch(new Request(url.origin+"/",request));
+      if(!asset.ok)return asset;
+      const name="SHIELD "+clean[2].toUpperCase(),lang=clean[1];
+      const canonical=url.origin+"/"+lang+"/"+clean[2];
+      const html=(await asset.text()).replace('<html lang="ro">','<html lang="'+lang+'">').replace("<title>SHIELD — Effortless Craft</title>","<title>"+name+" — Effortless Craft</title><link rel=\"canonical\" href=\""+canonical+"\"><link rel=\"alternate\" hreflang=\"ro\" href=\""+url.origin+"/ro/"+clean[2]+"\"><link rel=\"alternate\" hreflang=\"en\" href=\""+url.origin+"/en/"+clean[2]+"\">");
+      return new Response(html,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-cache"}});
     }
     if (url.pathname !== "/api/orders") return env.ASSETS.fetch(request);
     if (!live) return reply({ error: "closed" }, 503);
@@ -185,4 +201,5 @@ export default {
     }
   },
 };
+
 
