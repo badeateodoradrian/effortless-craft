@@ -80,3 +80,16 @@ await call(a+"job",200,{...job,design:"Preview 2",rotateLinks:true});
 await call(p+"tracking?key="+j.tracking,404,undefined,false);
 await call(p+"approval?key="+j.approval,404,undefined,false);
 console.log("Private order link rotation and cost-adjusted statistics passed.");
+const searchMatch=await (await call(a+"overview?q="+encodeURIComponent(id),200)).json();
+assert.equal(searchMatch.orders.length,1);
+assert.equal(searchMatch.orders[0].id,id);
+assert.equal(searchMatch.jobs[0].id,id);
+const searchEmpty=await (await call(a+"overview?q=nonexistent-unified-admin-test",200)).json();
+assert.equal(searchEmpty.orders.length,0);
+assert.equal(searchEmpty.jobs.length,0);
+for(const path of ["/admin/studio","/admin/studio.html","/admin/studio/"]){
+ const r=await worker.fetch(new Request(origin+path),env);
+ assert.equal(r.status,308);
+ assert.equal(r.headers.get("Location"),"/admin/");
+}
+console.log("Unified panel search and old admin redirects passed.");

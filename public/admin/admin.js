@@ -30,7 +30,7 @@ const cod = {
   cancelled: "Anulat",
 };
 let data,
-  tab = "orders",
+  tab = "dashboard",
   filter = "", currentPage=0;
 const dashboardPath=()=> "dashboard?page="+currentPage+"&q="+encodeURIComponent(filter);
 async function api(name, deviceData) {
@@ -64,8 +64,10 @@ function message(e) {
   );
 }
 function login(error = "") {
+  window.ShieldStudio.reset();
+  tab="dashboard";currentPage=0;filter="";
   data = null;
-  root.innerHTML = `<article class="login"><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1><p>Acces privat pentru administrarea magazinului.</p><form id="login"><label>Parolă de administrator<input type="password" name="key" autocomplete="current-password" maxlength="512" required></label><div class="error" role="alert">${esc(error)}</div><button class="primary">Autentificare</button></form><a href="/">Înapoi la magazin</a></article>`;
+  root.innerHTML = `<article class="login"><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>EFFORTLESS CRAFT STUDIO</h1><p>Acces privat pentru administrarea magazinului.</p><form id="login"><label>Parolă de administrator<input type="password" name="key" autocomplete="current-password" maxlength="512" required></label><div class="error" role="alert">${esc(error)}</div><button class="primary">Autentificare</button></form><a href="/">Înapoi la magazin</a></article>`;
   root.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.currentTarget,
@@ -83,13 +85,14 @@ function login(error = "") {
     }
   };
 }
+let loadVersion=0;
 async function load() {
-  try {
-    data = await api(dashboardPath());
-    render();
-  } catch (e) {
-    login(message(e));
-  }
+ const version=++loadVersion;
+ try {
+  const next=await api(dashboardPath());
+  if(version!==loadVersion)return;
+  data=next;render();
+ }catch(e){if(version===loadVersion)login(message(e));}
 }
 const options = (map, v) =>
   Object.entries(map)
@@ -130,20 +133,15 @@ function dispatchText(o) {
     .filter(Boolean)
     .join("\n");
 }
-function orders() {
-  const rows = data.orders.filter((o) =>
-    JSON.stringify(o).toLowerCase().includes(filter.toLowerCase()),
-  );
-  return `<div class="bar"><h2>Comenzi și oferte</h2><input id="filter" placeholder="Caută client, AWB, model…" value="${esc(filter)}"></div><div class="list" id="orders">${
-    rows.length
-      ? rows
-          .map((o) => {
-            const d = details(o);
-            return `<article><div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? [d.message,d.hardware?"Capse: "+d.hardware:"",...(Array.isArray(d.custom)?d.custom.map(c=>c.option+(c.detail?": "+c.detail:"")):[])].filter(Boolean).join("\n") : dispatchText(o))}</p><form data-id="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele Packeta</button>' : ""}</div><p role="status"></p></form></article>`;
-          })
-          .join("")
-      : "<article><h3>Nicio solicitare găsită</h3><p>Nu există solicitări înregistrate.</p></article>"
-  }</div>`;
+function orderControls(o) {
+ const d=details(o);
+ return `<div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? [d.message,d.hardware?"Capse: "+d.hardware:"",...(Array.isArray(d.custom)?d.custom.map(c=>c.option+(c.detail?": "+c.detail:"")):[])].filter(Boolean).join("\n") : dispatchText(o))}</p><form data-order="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele Packeta</button>' : ""}</div><p role="status"></p></form>`;
+}
+function bindOrders(container,orders,reload){
+ container.querySelectorAll("form[data-order]").forEach(f=>{
+  f.onsubmit=async e=>{e.preventDefault();const button=f.querySelector(".primary"),out=f.querySelector("[role=status]");button.disabled=true;try{await api("order",{id:f.dataset.order,...Object.fromEntries(new FormData(f))});out.textContent="Salvat.";if(f.isConnected)await reload();}catch(e){out.textContent=message(e);}finally{button.disabled=false;}};
+  const copy=f.querySelector(".copy");if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(dispatchText(orders.find(o=>o.id===f.dataset.order)));f.querySelector("[role=status]").textContent="Date copiate.";}catch{f.querySelector("[role=status]").textContent="Copiază manual datele afișate.";}};
+ });
 }
 const deliveryModes={
   in_stock:"În stoc · 1–3 zile",
@@ -161,15 +159,17 @@ function performanceEditor(p){
  if(!p.performance)return "";
  return `<details class="admin-performance"><summary>SHIELD PERFORMANCE · modifică punctajele (1–5)</summary>${finishList.map(f=>`<fieldset><legend>${f}</legend>${Object.entries(ratingLabels).map(([k,label])=>`<label>${label}<input type="number" min="1" max="5" step="1" required name="rating-${f}-${k}" value="${p.performance[f][k]}"></label>`).join("")}</fieldset>`).join("")}</details>`;
 }
-function shopEditor(){
+function shopEditor(section){
  const shop=data.shop||{products:[],variants:[],photos:[],settings:{},discounts:[],certificates:[]};
  const specNames={dimensions:"Dimensiuni",weight:"Greutate",cards:"Capacitate carduri",material:"Material",origin:"Origine",descriptionRo:"Descriere RO",descriptionEn:"Descriere EN"};
- return `<h2>Catalog și conținut</h2><p>Prețuri, costuri, vizibilitate și specificații publice. Completează numai valori confirmate.</p><div class="grid">${shop.products.map(p=>`<article><h3>SHIELD ${p.sku}</h3><form data-shop="product" data-sku-edit="${p.sku}">${p.sku==="BESPOKE"?"":`<label>Preț (lei)<input type="number" name="price" min="1" max="100000" required value="${p.price}"></label>`}<label>Cost producție (lei, opțional)<input type="number" min="0" max="100000" name="cost" value="${p.cost??""}"></label><label>Ascunde modelul <input type="checkbox" name="hidden" ${p.hidden?"checked":""}></label>${Object.entries(specNames).map(([k,v])=>`<label>${v}<input name="${k}" maxlength="500" value="${esc(p.specs[k])}"></label>`).join("")}${performanceEditor(p)}<button class="primary">Salvează</button><p role="status"></p></form></article>`).join("")}</div>
- <h2>Stoc pe configurație</h2><article><form data-shop="variant"><label>Model${selectValues(skuList.slice(0,4),"sku")}</label><label>Construcție${selectValues(["FLEX","RIGID"],"construction")}</label><label>Finisaj${selectValues(finishList,"finish")}</label><label>Capse${selectValues(hardwareList,"hardware")}</label><label>Cantitate<input name="stock" type="number" min="0" max="100000" required value="0"></label><label>Durată de livrare<select name="mode">${options(deliveryModes,"in_stock")}</select></label><label>Ascunde combinația <input type="checkbox" name="hidden"></label><button class="primary">Salvează configurația</button><p role="status"></p></form><div class="variant-admin-list">${shop.variants.map(v=>`<p>${esc(v.key)} · ${v.stock} buc. · ${esc(deliveryModes[v.mode]||"")} ${v.hidden?"· ascuns":""}</p>`).join("")}</div></article>
- <h2>Fotografii</h2><article><form data-shop="photo"><label>Model${selectValues(skuList,"sku")}</label><label>Finisaj${selectValues(finishList,"finish")}</label><label>Capse${selectValues(hardwareList,"hardware")}</label><label>Imagine${selectValues(["artistic","exterior","interior","profile","detail","packaging"],"view")}</label><label>Fotografie<input type="file" name="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">Încarcă</button><p role="status"></p></form><div class="grid">${shop.photos.map(k=>`<div><img class="admin-photo" src="/api/photo?key=${esc(k)}" alt="${esc(k)}" loading="lazy"><p>${esc(k)}</p><button data-remove-photo="${esc(k)}">Elimină</button></div>`).join("")}</div></article>
- <h2>Contact și cadouri</h2><article><form data-shop="settings"><label>WhatsApp (format +40…)<input name="whatsapp" value="${esc(shop.settings.whatsapp)}" maxlength="16"></label><label>Permite solicitarea de ambalaj cadou<input type="checkbox" name="gift" ${shop.settings.gift?"checked":""}></label><button class="primary">Salvează</button><p role="status"></p></form></article>
- <h2>Coduri de reducere</h2><article><form data-shop="discount"><label>Cod<input name="code" maxlength="24" required></label><label>Reducere (%)<input type="number" name="percent" min="1" max="90" required></label><label>Activ<input type="checkbox" name="active" checked></label><button class="primary">Salvează</button><p role="status"></p></form>${shop.discounts.map(d=>`<p>${esc(d.code)} · ${d.percent}% · ${d.active?"Activ":"Inactiv"}</p>`).join("")}</article>
- <h2>Certificate de autenticitate</h2><article><form data-shop="certificate"><label>Model${selectValues(["SIGNATURE","BESPOKE"],"sku")}</label><label>Număr de serie unic<input name="serial" maxlength="60" required></label><button class="primary">Emite certificat</button><p role="status"></p></form>${shop.certificates.map(c=>`<div class="certificate-row"><b>SHIELD ${esc(c.sku)} · ${esc(c.serial)}</b><p>Cod de verificare: ${esc(c.code)}</p><button data-print-cert="${esc(c.code)}">Tipărește / PDF</button></div>`).join("")}</article>`;
+ const markup=`<h2>Catalog și conținut</h2><p>Prețuri, costuri, vizibilitate și specificații publice. Completează numai valori confirmate.</p><div class="grid">${shop.products.map(p=>`<article><h3>SHIELD ${p.sku}</h3><form data-shop="product" data-sku-edit="${p.sku}">${p.sku==="BESPOKE"?"":`<label>Preț (lei)<input type="number" name="price" min="1" max="100000" required value="${p.price}"></label>`}<label>Cost producție (lei, opțional)<input type="number" min="0" max="100000" name="cost" value="${p.cost??""}"></label><label>Ascunde modelul <input type="checkbox" name="hidden" ${p.hidden?"checked":""}></label>${Object.entries(specNames).map(([k,v])=>`<label>${v}<input name="${k}" maxlength="500" value="${esc(p.specs[k])}"></label>`).join("")}${performanceEditor(p)}<button class="primary">Salvează</button><p role="status"></p></form></article>`).join("")}</div>
+ <!--admin-section--><h2>Stoc pe configurație</h2><article><form data-shop="variant"><label>Model${selectValues(skuList.slice(0,4),"sku")}</label><label>Construcție${selectValues(["FLEX","RIGID"],"construction")}</label><label>Finisaj${selectValues(finishList,"finish")}</label><label>Capse${selectValues(hardwareList,"hardware")}</label><label>Cantitate<input name="stock" type="number" min="0" max="100000" required value="0"></label><label>Durată de livrare<select name="mode">${options(deliveryModes,"in_stock")}</select></label><label>Ascunde combinația <input type="checkbox" name="hidden"></label><button class="primary">Salvează configurația</button><p role="status"></p></form><div class="variant-admin-list">${shop.variants.map(v=>`<p>${esc(v.key)} · ${v.stock} buc. · ${esc(deliveryModes[v.mode]||"")} ${v.hidden?"· ascuns":""}</p>`).join("")}</div></article>
+ <!--admin-section--><h2>Fotografii</h2><article><form data-shop="photo"><label>Model${selectValues(skuList,"sku")}</label><label>Finisaj${selectValues(finishList,"finish")}</label><label>Capse${selectValues(hardwareList,"hardware")}</label><label>Imagine${selectValues(["artistic","exterior","interior","profile","detail","packaging"],"view")}</label><label>Fotografie<input type="file" name="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">Încarcă</button><p role="status"></p></form><div class="grid">${shop.photos.map(k=>`<div><img class="admin-photo" src="/api/photo?key=${esc(k)}" alt="${esc(k)}" loading="lazy"><p>${esc(k)}</p><button data-remove-photo="${esc(k)}">Elimină</button></div>`).join("")}</div></article>
+ <!--admin-section--><h2>Contact și cadouri</h2><article><form data-shop="settings"><label>WhatsApp (format +40…)<input name="whatsapp" value="${esc(shop.settings.whatsapp)}" maxlength="16"></label><label>Permite solicitarea de ambalaj cadou<input type="checkbox" name="gift" ${shop.settings.gift?"checked":""}></label><button class="primary">Salvează</button><p role="status"></p></form></article>
+ <!--admin-section--><h2>Coduri de reducere</h2><article><form data-shop="discount"><label>Cod<input name="code" maxlength="24" required></label><label>Reducere (%)<input type="number" name="percent" min="1" max="90" required></label><label>Activ<input type="checkbox" name="active" checked></label><button class="primary">Salvează</button><p role="status"></p></form>${shop.discounts.map(d=>`<p>${esc(d.code)} · ${d.percent}% · ${d.active?"Activ":"Inactiv"}</p>`).join("")}</article>
+ <!--admin-section--><h2>Certificate de autenticitate</h2><article><form data-shop="certificate"><label>Model${selectValues(["SIGNATURE","BESPOKE"],"sku")}</label><label>Număr de serie unic<input name="serial" maxlength="60" required></label><button class="primary">Emite certificat</button><p role="status"></p></form>${shop.certificates.map(c=>`<div class="certificate-row"><b>SHIELD ${esc(c.sku)} · ${esc(c.serial)}</b><p>Cod de verificare: ${esc(c.code)}</p><button data-print-cert="${esc(c.code)}">Tipărește / PDF</button></div>`).join("")}</article>`;
+ const [catalog,variants,photos,settings,discounts,certificates]=markup.split("<!--admin-section-->");
+ return ({products:catalog+variants,media:photos,settings,rewards:discounts,passports:certificates})[section]||"";
 }
 async function resizePhoto(file){
  if(!file?.size||file.size>20*1024*1024)throw Error("invalid");
@@ -197,34 +197,18 @@ async function loadRewards(){
  panel.querySelectorAll("[data-reward-id]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api("rewards",{id:b.dataset.rewardId,status:b.dataset.rewardStatus});await loadRewards();}catch(e){alert(message(e));b.disabled=false;}});
  }catch(e){panel.textContent=message(e);}
 }
+const navGroups=[
+ ["Activitate", [["dashboard","Panou general"],["orders","Comenzi & atelier"],["customers","Clienți"],["shipping","Expedieri"],["cash","Rambursuri"],["withdrawals","Retururi"]]],
+ ["Magazin", [["products","Produse & stocuri"],["media","Fotografii & video"],["rewards","Recompense & reduceri"]]],
+ ["Atelier", [["materials","Materiale & rețete"],["passports","Pașapoarte & certificate"],["profiles","NFC digital"]]],
+ ["Sistem", [["settings","Setări & backup"],["audit","Istoric"]]]
+];
+const studioTabs={dashboard:"dashboard",orders:"atelier",materials:"materials",passports:"passports",profiles:"profiles",media:"video",withdrawals:"withdrawals",settings:"settings",audit:"audit"};
 function render() {
-  const s = data.stats;
-  root.innerHTML = `<header><div><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>SHIELD Admin</h1></div><div class="actions"><a class="primary" href="/admin/studio">EFFORTLESS CRAFT STUDIO</a><button id="refresh">Actualizează</button><button id="export">Export Excel (CSV)</button><button id="notify">Notificări</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live ? "Comenzi active" : "Preluare comenzi indisponibilă"} · Packeta manual</div><div class="cards">${[
-    ["Solicitări", s.count],
-    ["Noi", s.fresh || 0],
-    ["Valoare comenzi", money(s.total)],
-    ["Ramburs virat", money(s.remitted)],
-  ]
-    .map(
-      ([label, v]) =>
-        `<div class="card"><span>${label}</span><b>${esc(v)}</b></div>`,
-    )
-    .join("")}</div><nav aria-label="Administrare">${[
-    ["orders", "Comenzi"],
-    ["products", "Produse & stocuri"],
-    ["catalog","Catalog & fotografii"],
-    ["customers", "Clienți"],
-    ["rewards","SHIELD Rewards"],
-    ["cash", "Rambursuri"],
-    ["shipping", "Expedieri"],
-  ]
-    .map(
-      ([key, label]) =>
-        `<button data-tab="${key}" aria-current="${tab === key}">${label}</button>`,
-    )
-    .join(
-      "",
-    )}</nav>${["orders","customers"].includes(tab)?`<div class="actions"><button id="prev-page" ${currentPage===0?"disabled":""}>Anterior</button><span>Pagina ${currentPage+1}</span><button id="next-page" ${(tab==="orders"?data.orders:data.customers).length<200?"disabled":""}>Următor</button></div>`:""}<section id="panel">${tab === "orders" ? orders() : tab === "products" ? products() : tab === "catalog" ? shopEditor() : tab === "rewards" ? `<h2>SHIELD Rewards</h2><div id="reward-panel">Se încarcă…</div>` : tab === "customers" ? customers() : tab === "cash" ? `<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează manual starea rambursului în fiecare comandă pe baza extrasului/raportului curierului.</p>` : shipping()}</section>`;
+  const s=data.stats,studio=studioTabs[tab];
+  const classic=tab==="products"?products()+shopEditor("products"):tab==="media"?shopEditor("media"):tab==="passports"?shopEditor("passports"):tab==="settings"?shopEditor("settings"):tab==="rewards"?shopEditor("rewards")+`<h2>Recompense SHIELD</h2><div id="reward-panel">Se încarcă…</div>`:tab==="customers"?customers():tab==="cash"?`<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează starea rambursului în fișa comenzii.</p>`:tab==="shipping"?shipping():"";
+  root.innerHTML=`<header class="unified-header"><div class="unified-brand"><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>EFFORTLESS CRAFT STUDIO</h1></div><div class="actions"><a href="/">Magazin</a><button id="refresh">Actualizează</button><button id="export">Export CSV</button><button id="notify">Notificări</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live?"Comenzi active":"Preluare comenzi indisponibilă"} · Packeta manual</div><div class="unified-layout"><nav class="unified-nav" aria-label="Administrare"><label class="mobile-section">Secțiune<select id="mobile-section">${navGroups.map(([group,items])=>`<optgroup label="${group}">${items.map(([key,label])=>`<option value="${key}" ${tab===key?"selected":""}>${label}</option>`).join("")}</optgroup>`).join("")}</select></label>${navGroups.map(([group,items])=>`<div class="nav-group"><h2>${group}</h2>${items.map(([key,label])=>`<button data-tab="${key}" aria-current="${tab===key}">${label}</button>`).join("")}</div>`).join("")}</nav><section id="panel" class="unified-panel">${tab==="customers"?`<div class="actions"><button id="prev-page" ${currentPage===0?"disabled":""}>Anterior</button><span>Pagina ${currentPage+1}</span><button id="next-page" ${data.customers.length<200?"disabled":""}>Următor</button></div>`:""}${classic}${studio?'<div id="studio-panel"></div>':""}</section></div>`;
+  if(studio)window.ShieldStudio.mount(root.querySelector("#studio-panel"),studio,{orderControls,bindOrders,onAuth:()=>login("Autentifică-te din nou.")});
   if(tab==="rewards")loadRewards();
   root.querySelector("#refresh").onclick = load;
   root.querySelector("#prev-page")?.addEventListener("click",()=>{currentPage=Math.max(0,currentPage-1);load();});
@@ -240,7 +224,7 @@ function render() {
     if(action==="discount")payload={code:d.code.trim().toUpperCase(),percent:Number(d.percent),active:!!d.active};
     if(action==="photo")payload={key:[d.sku,d.finish,d.hardware,d.view].join("-"),data:await resizePhoto(d.file)};
     if(action==="certificate")payload={sku:d.sku,serial:d.serial.trim()};
-    const result=await api("shop/"+action,payload);if(!result.ok)throw Error("invalid");status.textContent="Salvat.";data=await api(dashboardPath());render();
+    const result=await api("shop/"+action,payload);if(!result.ok)throw Error("invalid");status.textContent="Salvat.";if(f.isConnected)await load();
    }catch(e){status.textContent=message(e);}finally{button.disabled=false;}
   });
   const vf=root.querySelector('form[data-shop="variant"]');
@@ -251,11 +235,12 @@ function render() {
   root.querySelector("#logout").onclick = async () => {
     try {
       await api("logout", {});
-      login();
+      loadVersion++;login();
     } catch (e) {
       alert(message(e));
     }
   };
+  const mobile=root.querySelector("#mobile-section");if(mobile)mobile.onchange=()=>{tab=mobile.value;currentPage=0;filter="";load();};
   root.querySelectorAll("[data-tab]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -263,9 +248,7 @@ function render() {
         load();
       }),
   );
-  const search = root.querySelector("#filter");
-  if(search){search.placeholder="Caută în toate comenzile · Enter";search.onkeydown=e=>{if(e.key==="Enter"){filter=search.value;currentPage=0;load();}};search.onchange=()=>{filter=search.value;currentPage=0;load();};}
-  root.querySelectorAll("form[data-id],form[data-sku]").forEach((f) => {
+  root.querySelectorAll("form[data-sku]").forEach((f) => {
     f.onsubmit = async (e) => {
       e.preventDefault();
       const b = f.querySelector(".primary"),
@@ -273,33 +256,17 @@ function render() {
       b.disabled = true;
       try {
         const d = Object.fromEntries(new FormData(f));
-        if (f.dataset.id) {
-          await api("order", { id: f.dataset.id, ...d });
-        } else {
-          if(d.mode==="in_stock"&&Number(d.stock)<1){status.textContent="Pentru În stoc, introdu cel puțin o bucată.";return;}
-          await api("stock", { sku: f.dataset.sku, stock: Number(d.stock), mode:d.mode });
-        }
+        if(d.mode==="in_stock"&&Number(d.stock)<1){status.textContent="Pentru În stoc, introdu cel puțin o bucată.";return;}
+        await api("stock", { sku: f.dataset.sku, stock: Number(d.stock), mode:d.mode });
         status.textContent = "Salvat.";
-        data = await api(dashboardPath());
+        if(f.isConnected)await load();
       } catch (e) {
         status.textContent = message(e);
       } finally {
         b.disabled = false;
       }
     };
-    const c = f.querySelector(".copy");
-    if (c)
-      c.onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(
-            dispatchText(data.orders.find((o) => o.id === f.dataset.id)),
-          );
-          f.querySelector("[role=status]").textContent = "Date copiate.";
-        } catch {
-          f.querySelector("[role=status]").textContent =
-            "Copiază manual datele afișate.";
-        }
-      };
+
   });
 }
 load();

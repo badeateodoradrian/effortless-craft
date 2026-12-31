@@ -52,9 +52,11 @@ export async function studioAdmin(req,db,body,env){
   if(a==="overview"){
    const days=[7,30,90,365].includes(+u.searchParams.get("days"))?+u.searchParams.get("days"):30;
    const page=Math.max(0,Math.min(100000,parseInt(u.searchParams.get("page")||"0",10)||0));
+   const filter=(u.searchParams.get("q")||"").slice(0,160).toLowerCase();
+   const search="WHERE instr(lower(customer||' '||email||' '||phone||' '||awb||' '||id||' '||details),?)>0 OR ?=''";
    const [orders,jobs,materials,recipes,passports,profiles,history,withdrawals,settings,videos,stats]=await Promise.all([
-    list(db,"SELECT * FROM orders ORDER BY created_at DESC,id LIMIT 50 OFFSET ?",page*50),
-    list(db,"SELECT j.*, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='qc') AS qc_photo, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='design') AS design_photo FROM studio_jobs j WHERE j.id IN (SELECT id FROM orders ORDER BY created_at DESC,id LIMIT 50 OFFSET ?)",page*50),
+    list(db,"SELECT * FROM orders "+search+" ORDER BY created_at DESC,id LIMIT 50 OFFSET ?",filter,filter,page*50),
+    list(db,"SELECT j.*, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='qc') AS qc_photo, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='design') AS design_photo FROM studio_jobs j WHERE j.id IN (SELECT id FROM orders "+search+" ORDER BY created_at DESC,id LIMIT 50 OFFSET ?)",filter,filter,page*50),
     list(db,"SELECT * FROM studio_materials ORDER BY name"),
     list(db,"SELECT * FROM studio_recipes"),
     list(db,"SELECT * FROM studio_passports ORDER BY issued DESC LIMIT 500"),

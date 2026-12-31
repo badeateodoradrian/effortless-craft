@@ -96,6 +96,10 @@ const validText = (v, n) =>
   typeof v === "string" && v.length <= n && !v.includes("\0");
 export async function admin(req, env) {
   const path = new URL(req.url).pathname;
+  if(["/admin/studio","/admin/studio.html","/admin/studio/"].includes(path)){
+    if(req.method!=="GET"&&req.method!=="HEAD")return json({},405);
+    return new Response(null,{status:308,headers:{Location:"/admin/","Cache-Control":"no-store"}});
+  }
   if (
     path === "/admin" ||
     path === "/admin/" ||
@@ -107,7 +111,6 @@ export async function admin(req, env) {
     const target = new URL(req.url);
     if (path === "/admin" || path === "/admin/")
       target.pathname = "/admin/";
-    if(path==="/admin/studio"||path==="/admin/studio.html")target.pathname="/admin/studio";
     const r = await env.ASSETS.fetch(new Request(target, req));
     const h = new Headers(r.headers);
     for (const [k, v] of Object.entries(headers)) h.set(k, v);
