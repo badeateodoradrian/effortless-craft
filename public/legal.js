@@ -177,5 +177,13 @@ function showSeller(){
  el.querySelector("h1")?.after(section);
  if(page==="terms"&&sellerDetails.seller&&sellerDetails.address&&sellerDetails.email&&sellerDetails.phone){const headings=[...el.querySelectorAll("h2")];const first=headings.find(h=>h.textContent==="EFFORTLESS CRAFT");if(first?.nextElementSibling)first.nextElementSibling.textContent=lang?"Independent design brand dedicated to original design and the SHIELD collection.":"Brand de design independent, dedicat creației originale și colecției SHIELD.";}
 }
-window.addEventListener("hashchange",showSeller);
+function showStudioNotice(){
+ const el=document.getElementById("legal-content");if(!el)return;const page=location.hash.split("/")[2]||"terms",en=document.documentElement.lang==="en";
+ if(!["privacy","returns","form"].includes(page))return;
+ const section=document.createElement("section"),h=document.createElement("h2"),p=document.createElement("p");
+ h.textContent=page==="privacy"?(en?"Studio and NFC profiles":"Studio și profiluri NFC"):(en?"Online withdrawal notice":"Notificare online de retragere");
+ p.textContent=page==="privacy"?(en?"Order and design approval links are private access links; anyone who has the link can open its limited contents. Production records and quality photographs are kept privately in the administration panel. A digital NFC business card displays only the information entered in the active public profile; the editing link must be kept private. Do not include information you do not wish to share publicly. Contact links for email and WhatsApp open the relevant communication service when selected.":"Linkurile de urmărire a comenzii și de aprobare a designului sunt linkuri private de acces; oricine le deține poate deschide conținutul lor limitat. Fișele de producție și fotografiile de control sunt păstrate privat în panoul de administrare. Cartea de vizită digitală NFC afișează numai datele introduse în profilul public activ; linkul de editare trebuie păstrat privat. Nu includeți informații pe care nu doriți să le faceți publice. Linkurile email și WhatsApp deschid serviciul de comunicare respectiv la selectare."):(en?"If you received a private order tracking link, you can submit a withdrawal notice there and download the receipt. Alternatively, use the printable form or contact the seller.":"Dacă ați primit linkul privat de urmărire a comenzii, puteți transmite notificarea de retragere din acea pagină și descărca dovada primirii. Alternativ, utilizați formularul imprimabil sau contactați vânzătorul.");
+ section.append(h,p);el.append(section);
+}
+window.addEventListener("hashchange",()=>{showSeller();showStudioNotice();});showStudioNotice();
 fetch("/api/studio/seller",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{sellerDetails=d;showSeller();}).catch(()=>{});

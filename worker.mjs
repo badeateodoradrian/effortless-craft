@@ -1,7 +1,7 @@
 import {submitReward,rewardDiscount} from "./rewards.mjs";
 import {commerce,publicPhoto,certificate,discount,variantKey} from "./commerce.mjs";
 import {inventory} from "./inventory.mjs";
-import {studioPublic} from "./studio.mjs";
+import {studioPublic,salesLive} from "./studio.mjs";
 import { admin,body } from "./admin.mjs";
 import {modelIds,modelPrices,hardwareFinishes,normalizeBag,normalizeCustom,personalisations} from "./public/configuration.mjs";
 const countries = "ro,at,be,bg,hr,cy,cz,dk,ee,fi,fr,de,gr,hu,ie,it,lv,lt,lu,mt,nl,pl,pt,sk,si,es,se,gb,ch,no,is,li,al,ba,md,me,mk,rs,ua";
@@ -73,7 +73,7 @@ export default {
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/"))
       return admin(request, env);
     if(url.pathname.startsWith("/api/studio/")){try{return await studioPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
-    const live = !!env.DB && env.ORDERS_ENABLED === "true";
+    const live = await salesLive(env);
     if(url.pathname==="/api/rewards"){
       if(request.method==="POST"&&!live)return reply({error:"closed"},503);
       return submitReward(request,env.DB);
@@ -94,7 +94,8 @@ export default {
     }
     if(request.method==="GET"&&url.pathname==="/robots.txt")return new Response("User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /studio\nSitemap: "+url.origin+"/sitemap.xml\n",{headers:{"Content-Type":"text/plain; charset=utf-8"}});
     if(request.method==="GET"&&url.pathname==="/sitemap.xml"){
-      const paths=["/",...["ro","en"].flatMap(l=>modelIds.map(m=>"/"+l+"/"+m))];
+      let visible=modelIds;try{const shop=await commerce(env.DB);visible=modelIds.filter(m=>!shop.products.find(p=>p.sku===m.toUpperCase())?.hidden);}catch{}
+      const paths=["/",...["ro","en"].flatMap(l=>visible.map(m=>"/"+l+"/"+m))];
       return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(p=>"<url><loc>"+url.origin+p+"</loc></url>").join("")+"</urlset>",{headers:{"Content-Type":"application/xml; charset=utf-8"}});
     }
     const clean=url.pathname.match(/^\/(ro|en)\/(air|core|pro|signature|bespoke)\/?$/);
@@ -103,8 +104,9 @@ export default {
       if(!asset.ok)return asset;
       const name="SHIELD "+clean[2].toUpperCase(),lang=clean[1];
       const canonical=url.origin+"/"+lang+"/"+clean[2];
+      const data=JSON.stringify({"@context":"https://schema.org","@type":"Product",name,brand:{"@type":"Brand",name:"EFFORTLESS CRAFT"},url:canonical,description:lang==="ro"?"Portofel SHIELD, o creație EFFORTLESS CRAFT.":"SHIELD wallet, an EFFORTLESS CRAFT design."}).replaceAll("<","\\u003c");
       const html=(await asset.text()).replace('<html lang="ro">','<html lang="'+lang+'">').replace("<title>SHIELD — Effortless Craft</title>","<title>"+name+" — Effortless Craft</title><link rel=\"canonical\" href=\""+canonical+"\"><link rel=\"alternate\" hreflang=\"ro\" href=\""+url.origin+"/ro/"+clean[2]+"\"><link rel=\"alternate\" hreflang=\"en\" href=\""+url.origin+"/en/"+clean[2]+"\">");
-      return new Response(html,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-cache"}});
+      return new Response(html.replace("</head>","<script type=\"application/ld+json\">"+data+"</script></head>"),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-cache"}});
     }
     if (url.pathname !== "/api/orders") return env.ASSETS.fetch(request);
     if (!live) return reply({ error: "closed" }, 503);

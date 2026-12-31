@@ -5,7 +5,7 @@ const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 const str=(v,max)=>typeof v==="string"&&v.length<=max&&!v.includes("\0");
 export const variantKey=l=>[l.model.toUpperCase(),l.construction,l.finish,l.hardware].join("-");
 export const validVariant=k=>typeof k==="string"&&skus.slice(0,4).some((s,i)=>constructionOptions(i).some(c=>finishes.some(f=>hardwareFinishes.some(h=>k===[s,c,f,h].join("-")))));
-const photoKey=k=>typeof k==="string"&&/^(AIR|CORE|PRO|SIGNATURE|BESPOKE)-(CARBON|ORIGINAL|GRANITE)-(BRONZE|NICKEL|STEEL)-(exterior|interior|profile|detail|packaging)$/.test(k);
+const photoKey=k=>typeof k==="string"&&/^(AIR|CORE|PRO|SIGNATURE|BESPOKE)-(CARBON|ORIGINAL|GRANITE)-(BRONZE|NICKEL|STEEL)-(artistic|exterior|interior|profile|detail|packaging)$/.test(k);
 export async function ensureCommerce(db){
  for(const sql of [
  "CREATE TABLE IF NOT EXISTS shop_products (sku TEXT PRIMARY KEY, config TEXT NOT NULL)",

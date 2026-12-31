@@ -3,7 +3,6 @@ import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,p
 import {variantPhotos,finishGallery} from "./variants/photos.mjs";
 "use strict";
 const direct=location.pathname.match(/^\/(ro|en)\/(air|core|pro|signature|bespoke)\/?$/);
-if(direct&&!location.hash)history.replaceState(null,"","/#/"+direct[1]+"/"+direct[2]+location.search);
 let productVideos={};
 const $ = (s) => document.querySelector(s);
 const modal = $("dialog");
@@ -19,7 +18,7 @@ const galleryFor=(i,c)=>{
  const base=finishGallery(ids[i],c)||{};
  const prefix=[ids[i].toUpperCase(),c.finish,c.hardware].join("-");
  const out={...base};
- for(const v of ["exterior","interior","profile","detail","packaging"]){const key=prefix+"-"+v;if(shop.photos.includes(key))out[v]="/api/photo?key="+key;}
+ for(const v of ["artistic","exterior","interior","profile","detail","packaging"]){const key=prefix+"-"+v;if(shop.photos.includes(key))out[v]="/api/photo?key="+key;}
  return Object.keys(out).length?out:null;
 };
 const configStore="shield-product-config-carbon-v1";
@@ -68,7 +67,7 @@ async function refreshDelivery(){
 const money = (x) =>
   x === null ? t("Cere ofertă", "Get a quote") : x + t(" lei", " RON");
 const nameOf = (i) => "SHIELD " + ids[i].toUpperCase();
-const url = (page = "") => "#/" + t("ro", "en") + "/" + page;
+const url = (page = "") => (ids.includes(page)?"/":"/#/") + t("ro","en") + "/" + page;
 const subtotal = () => bag.reduce((sum,l) => sum+l.quantity*prices[ids.indexOf(l.model)],0);
 const total = () => subtotal()-Math.round(subtotal()*discountPercent/100);
 const amount = () => bag.reduce((sum,l)=>sum+l.quantity,0);
@@ -110,7 +109,7 @@ const nav = () =>
     .join("");
 function header(page) {
   const mark = brand();
-  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><a class="mobile-rewards" href="${url("rewards")}">${t("Recompense", "Rewards")}</a><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="#/${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
+  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><a class="mobile-rewards" href="${url("rewards")}">${t("Recompense", "Rewards")}</a><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="${ids.includes(page)?"/":"/#/"}${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
  <button data-action="bag" aria-label="${t("Coș", "Bag")}">${icon("M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4")}<span id="count">${amount()}</span></button>
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
 }
@@ -340,11 +339,12 @@ function bindRewards(){
 }
 function render() {
   if (modal.open) modal.close();
-  const [, lang, page = ""] = location.hash.split("?")[0].split("/");
+  const [, lang, page = ""] = location.hash?location.hash.split("?")[0].split("/"):direct||["","ro",""];
   en = lang === "en";
   const i = ids.indexOf(page);
   document.documentElement.lang = t("ro", "en");
   document.title = (i < 0 ? "SHIELD" : nameOf(i)) + " — Effortless Craft";
+  let canonical=document.querySelector('link[rel=canonical]');if(!canonical){canonical=document.createElement("link");canonical.rel="canonical";document.head.append(canonical);}canonical.href=location.origin+(i>=0?"/"+t("ro","en")+"/"+ids[i]:"/");
   $("#site").innerHTML =
     header(page) +
     "<main>" +

@@ -1,4 +1,4 @@
-import {studioAdmin,audit,ensureStudio} from "./studio.mjs";
+import {studioAdmin,audit,ensureStudio,salesLive} from "./studio.mjs";
 import {rewardsList,reviewReward,rewardDestination,saveRewardDestination,rewardMessage} from "./rewards.mjs";
 import {commerce,saveCommerce,ensureCommerce} from "./commerce.mjs";
 import {inventory,saveInventory} from "./inventory.mjs";
@@ -159,7 +159,7 @@ export async function admin(req, env) {
       });
     }
     if (!(await authorised(req, secret))) return json({ error: "auth" }, 401);
-    if (path.startsWith("/admin/api/studio/")) return await studioAdmin(req,env.DB,body);
+    if (path.startsWith("/admin/api/studio/")) return await studioAdmin(req,env.DB,body,env);
     if (path === "/admin/api/logout" && method === "POST")
       return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
     if(path==="/admin/api/rewards"&&method==="GET")return json({requests:await rewardsList(env.DB),destination:await rewardDestination(env.DB)});
@@ -189,7 +189,7 @@ export async function admin(req, env) {
         products,
         stats,
         customers: customers.results,
-        live: env.ORDERS_ENABLED === "true",
+        live: await salesLive(env),
         shipping: "manual",
       });
     }

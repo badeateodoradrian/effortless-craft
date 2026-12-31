@@ -18,9 +18,11 @@ export async function ensureStudio(db){
  "CREATE TABLE IF NOT EXISTS studio_recipes (sku TEXT PRIMARY KEY, config TEXT NOT NULL)",
  "CREATE TABLE IF NOT EXISTS studio_passports (id TEXT PRIMARY KEY, serial TEXT UNIQUE NOT NULL, sku TEXT NOT NULL, config TEXT NOT NULL, public_code TEXT UNIQUE NOT NULL, issued TEXT DEFAULT CURRENT_TIMESTAMP)",
  "CREATE TABLE IF NOT EXISTS studio_profiles (id TEXT PRIMARY KEY, public_code TEXT UNIQUE NOT NULL, edit_code TEXT UNIQUE NOT NULL, config TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0)",
+ "CREATE TABLE IF NOT EXISTS studio_profile_controls (id TEXT PRIMARY KEY, locked INTEGER NOT NULL DEFAULT 0)",
  "CREATE TABLE IF NOT EXISTS studio_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, target TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)",
  "CREATE TABLE IF NOT EXISTS studio_withdrawals (id TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE, created TEXT DEFAULT CURRENT_TIMESTAMP, status TEXT NOT NULL DEFAULT 'new')",
  "CREATE TABLE IF NOT EXISTS studio_settings (id INTEGER PRIMARY KEY CHECK(id=1), config TEXT NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS studio_sales (id INTEGER PRIMARY KEY CHECK(id=1), paused INTEGER NOT NULL CHECK(paused IN (0,1)))",
  "CREATE TABLE IF NOT EXISTS studio_videos (sku TEXT PRIMARY KEY, url TEXT NOT NULL)",
  "CREATE TRIGGER IF NOT EXISTS studio_order_audit AFTER UPDATE ON orders WHEN OLD.status<>NEW.status OR OLD.cod_status<>NEW.cod_status OR OLD.awb<>NEW.awb OR OLD.notes<>NEW.notes BEGIN INSERT INTO studio_audit(event,target) VALUES('order:'||NEW.status||':'||NEW.cod_status,NEW.id); END"
  ])await db.prepare(sql).run();
@@ -37,7 +39,7 @@ function profile(d){
  if(result.phone&&!/^\+?[0-9 ()-]{5,30}$/.test(result.phone))return;
  return result;
 }
-export async function studioAdmin(req,db,body){
+export async function studioAdmin(req,db,body,env){
  await ensureStudio(db);
  const u=new URL(req.url),a=u.pathname.split("/").pop();
  if(req.method==="GET"){
@@ -56,18 +58,19 @@ export async function studioAdmin(req,db,body){
     list(db,"SELECT * FROM studio_materials ORDER BY name"),
     list(db,"SELECT * FROM studio_recipes"),
     list(db,"SELECT * FROM studio_passports ORDER BY issued DESC LIMIT 500"),
-    list(db,"SELECT * FROM studio_profiles LIMIT 500"),
+    list(db,"SELECT p.*,COALESCE(c.locked,0) AS locked FROM studio_profiles p LEFT JOIN studio_profile_controls c ON p.id=c.id LIMIT 500"),
     list(db,"SELECT * FROM studio_audit ORDER BY id DESC LIMIT 100"),
     list(db,"SELECT * FROM studio_withdrawals ORDER BY created DESC LIMIT 500"),
     first(db,"SELECT config FROM studio_settings WHERE id=1"),
     list(db,"SELECT * FROM studio_videos"),
     first(db,`SELECT COUNT(*) count, SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) fresh, SUM(CASE WHEN status IN('confirmed','packing') THEN 1 ELSE 0 END) work, SUM(CASE WHEN status='shipped' THEN 1 ELSE 0 END) shipped, SUM(CASE WHEN status='returned' THEN 1 ELSE 0 END) returned, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') THEN total_ron ELSE 0 END),0) value, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='remitted' THEN total_ron ELSE 0 END),0) remitted, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='collected' THEN total_ron ELSE 0 END),0) collected, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND json_extract(details,'$.cost') IS NOT NULL THEN total_ron-json_extract(details,'$.cost') ELSE 0 END),0) margin, SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND json_extract(details,'$.cost') IS NULL THEN 1 ELSE 0 END) missing_cost FROM orders WHERE created_at>=datetime('now',?)`,"-"+days+" days")
    ]);
-   return json({orders,jobs:jobs.map(decode),materials,recipes:recipes.map(decode),passports:passports.map(decode),profiles:profiles.map(decode),history,withdrawals,settings:JSON.parse(settings?.config||"{}"),videos,stats,page,days});
+   const sales=await first(db,"SELECT paused FROM studio_sales WHERE id=1");
+   return json({sales:{cloudflareEnabled:env?.ORDERS_ENABLED==="true",paused:!!sales?.paused},orders,jobs:jobs.map(decode),materials,recipes:recipes.map(decode),passports:passports.map(decode),profiles:profiles.map(decode),history,withdrawals,settings:JSON.parse(settings?.config||"{}"),videos,stats,page,days});
   }
   if(a==="export"){
    const table=u.searchParams.get("table");
-   const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_audit","studio_withdrawals","studio_settings","studio_videos","reward_requests","reward_feedback","reward_destination"];
+   const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination"];
    if(!allowed.includes(table))return fail();
    const offset=Math.max(0,Math.min(1000000,parseInt(u.searchParams.get("offset")||"0",10)||0));
    const limit=["shop_photos","studio_job_images","reward_feedback"].includes(table)?1:20;
@@ -100,10 +103,21 @@ export async function studioAdmin(req,db,body){
   await run(db,"INSERT INTO studio_passports(id,serial,sku,config,public_code) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config",d.id,d.serial,d.sku,JSON.stringify({lot:d.lot,configuration:d.configuration,history:d.history,order:d.order,qc:d.qc}),random());target=d.id;
  }else if(a==="profile"){
   const cfg=profile(d);if(!uuid(d.id)||!cfg||typeof d.active!=="boolean")return fail();
-  await run(db,"INSERT INTO studio_profiles VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config,active=excluded.active",d.id,random(),random(),JSON.stringify(cfg),+d.active);target=d.id;
+  if((d.locked!==undefined&&typeof d.locked!=="boolean")||(d.rotate!==undefined&&typeof d.rotate!=="boolean"))return fail();
+  const statements=[db.prepare("INSERT INTO studio_profiles VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config,active=excluded.active,edit_code=CASE WHEN ?=1 THEN excluded.edit_code ELSE studio_profiles.edit_code END").bind(d.id,random(),random(),JSON.stringify(cfg),+d.active,+!!d.rotate)];
+  if(d.locked!==undefined)statements.push(db.prepare("INSERT INTO studio_profile_controls VALUES(?,?) ON CONFLICT(id) DO UPDATE SET locked=excluded.locked").bind(d.id,+d.locked));
+  if(typeof db.batch==="function")await db.batch(statements);else for(const statement of statements)await statement.run();target=d.id;
  }else if(a==="settings"){
   const cfg={};for(const k of ["seller","registration","address","returnAddress","email","phone"]){if(!str(d[k]??"",300))return fail();cfg[k]=(d[k]??"").trim();}
   await run(db,"INSERT INTO studio_settings VALUES(1,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config",JSON.stringify(cfg));target="seller";
+ }else if(a==="sales"){
+  if(typeof d.paused!=="boolean")return fail();
+  if(!d.paused){
+   if(env?.ORDERS_ENABLED!=="true")return json({error:"closed"},409);
+   const seller=JSON.parse((await first(db,"SELECT config FROM studio_settings WHERE id=1"))?.config||"{}");
+   if(!["seller","address","email","phone"].every(k=>typeof seller[k]==="string"&&seller[k].trim()))return json({error:"seller"},409);
+  }
+  await run(db,"INSERT INTO studio_sales VALUES(1,?) ON CONFLICT(id) DO UPDATE SET paused=excluded.paused",+d.paused);target=d.paused?"paused":"resumed";
  }else if(a==="video"){
   if(!models.includes(d.sku)||!str(d.url,500))return fail();
   if(d.url){try{const u=new URL(d.url);if(u.protocol!=="https:"||u.username||u.password||!u.pathname.toLowerCase().endsWith(".mp4"))return fail();}catch{return fail();}}
@@ -127,7 +141,7 @@ export async function studioPublic(req,db,readBody){
   if(type==="approval"){const r=await first(db,"SELECT j.config,j.decision,i.hash AS revision FROM studio_jobs j LEFT JOIN studio_job_images i ON i.job_id=j.id AND i.kind='design' WHERE j.approval=?",key);return json(r?{design:JSON.parse(r.config).design,decision:r.decision,revision:r.revision||""}:{},r?200:404);}
   if(type==="approval-photo"){const r=await first(db,"SELECT i.data FROM studio_jobs j JOIN studio_job_images i ON i.job_id=j.id AND i.kind='design' WHERE j.approval=?",key);return r?photoReply(r.data):json({},404);}
   if(type==="passport"){const r=await first(db,"SELECT serial,sku,issued FROM studio_passports WHERE public_code=?",key);return json(r||{},r?200:404);}
-  if(type==="profile"||type==="edit"){const r=await first(db,type==="edit"?"SELECT config,active FROM studio_profiles WHERE edit_code=?":"SELECT config FROM studio_profiles WHERE public_code=? AND active=1",key);return json(r?{...JSON.parse(r.config),...(type==="edit"?{active:!!r.active}:{})}:{},r?200:404);}
+  if(type==="profile"||type==="edit"){const r=await first(db,type==="edit"?"SELECT config,active FROM studio_profiles WHERE edit_code=? AND NOT EXISTS(SELECT 1 FROM studio_profile_controls c WHERE c.id=studio_profiles.id AND c.locked=1)":"SELECT config FROM studio_profiles WHERE public_code=? AND active=1 AND NOT EXISTS(SELECT 1 FROM studio_profile_controls c WHERE c.id=studio_profiles.id AND c.locked=1)",key);return json(r?{...JSON.parse(r.config),...(type==="edit"?{active:!!r.active}:{})}:{},r?200:404);}
  }
  if(req.method!=="POST"||req.headers.get("Origin")!==u.origin)return json({},403);
  const d=await readBody(req,10000);if(!d)return fail();
@@ -137,7 +151,7 @@ export async function studioPublic(req,db,readBody){
  }
  if(type==="edit"){
   const cfg=profile(d);if(!cfg||typeof d.active!=="boolean")return fail();
-  const r=await run(db,"UPDATE studio_profiles SET config=?,active=? WHERE edit_code=?",JSON.stringify(cfg),+d.active,key);return json({ok:r.meta.changes===1},r.meta.changes===1?200:404);
+  const r=await run(db,"UPDATE studio_profiles SET config=?,active=? WHERE edit_code=? AND NOT EXISTS(SELECT 1 FROM studio_profile_controls c WHERE c.id=studio_profiles.id AND c.locked=1)",JSON.stringify(cfg),+d.active,key);return json({ok:r.meta.changes===1},r.meta.changes===1?200:404);
  }
  if(type==="withdrawal"){
   if(d.confirm!==true)return fail();
@@ -146,4 +160,9 @@ export async function studioPublic(req,db,readBody){
   return json(await first(db,"SELECT id,created,status FROM studio_withdrawals WHERE order_id=?",r.id));
  }
  return json({},404);
+}
+
+export async function salesLive(env){
+ if(!env.DB||env.ORDERS_ENABLED!=="true")return false;
+ try{const row=await first(env.DB,"SELECT paused FROM studio_sales WHERE id=1");return !row?.paused;}catch(e){return String(e).includes("no such table");} // legacy database before first Studio access
 }
