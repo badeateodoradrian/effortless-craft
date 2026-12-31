@@ -54,7 +54,7 @@ export async function studioAdmin(req,db,body,env){
    const page=Math.max(0,Math.min(100000,parseInt(u.searchParams.get("page")||"0",10)||0));
    const [orders,jobs,materials,recipes,passports,profiles,history,withdrawals,settings,videos,stats]=await Promise.all([
     list(db,"SELECT * FROM orders ORDER BY created_at DESC,id LIMIT 50 OFFSET ?",page*50),
-    list(db,"SELECT j.*, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='qc') AS qc_photo, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='design') AS design_photo FROM studio_jobs j ORDER BY updated DESC LIMIT 500"),
+    list(db,"SELECT j.*, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='qc') AS qc_photo, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='design') AS design_photo FROM studio_jobs j WHERE j.id IN (SELECT id FROM orders ORDER BY created_at DESC,id LIMIT 50 OFFSET ?)",page*50),
     list(db,"SELECT * FROM studio_materials ORDER BY name"),
     list(db,"SELECT * FROM studio_recipes"),
     list(db,"SELECT * FROM studio_passports ORDER BY issued DESC LIMIT 500"),
@@ -63,7 +63,7 @@ export async function studioAdmin(req,db,body,env){
     list(db,"SELECT * FROM studio_withdrawals ORDER BY created DESC LIMIT 500"),
     first(db,"SELECT config FROM studio_settings WHERE id=1"),
     list(db,"SELECT * FROM studio_videos"),
-    first(db,`SELECT COUNT(*) count, SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) fresh, SUM(CASE WHEN status IN('confirmed','packing') THEN 1 ELSE 0 END) work, SUM(CASE WHEN status='shipped' THEN 1 ELSE 0 END) shipped, SUM(CASE WHEN status='returned' THEN 1 ELSE 0 END) returned, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') THEN total_ron ELSE 0 END),0) value, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='remitted' THEN total_ron ELSE 0 END),0) remitted, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='collected' THEN total_ron ELSE 0 END),0) collected, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND json_extract(details,'$.cost') IS NOT NULL THEN total_ron-json_extract(details,'$.cost') ELSE 0 END),0) margin, SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND json_extract(details,'$.cost') IS NULL THEN 1 ELSE 0 END) missing_cost FROM orders WHERE created_at>=datetime('now',?)`,"-"+days+" days")
+    first(db,`SELECT COUNT(*) count, SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) fresh, SUM(CASE WHEN status IN('confirmed','packing') THEN 1 ELSE 0 END) work, SUM(CASE WHEN status='shipped' THEN 1 ELSE 0 END) shipped, SUM(CASE WHEN status='returned' THEN 1 ELSE 0 END) returned, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') THEN total_ron ELSE 0 END),0) value, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='remitted' THEN total_ron ELSE 0 END),0) remitted, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='collected' THEN total_ron ELSE 0 END),0) collected, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND working_cost IS NOT NULL THEN total_ron-working_cost ELSE 0 END),0) margin, SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND working_cost IS NULL THEN 1 ELSE 0 END) missing_cost FROM (SELECT o.*,COALESCE(NULLIF((SELECT SUM(CAST(value AS REAL)) FROM json_each(j.config,'$.costs')),0),json_extract(o.details,'$.cost')) AS working_cost FROM orders o LEFT JOIN studio_jobs j ON o.id=j.id) WHERE created_at>=datetime('now',?)`,"-"+days+" days")
    ]);
    const sales=await first(db,"SELECT paused FROM studio_sales WHERE id=1");
    return json({sales:{cloudflareEnabled:env?.ORDERS_ENABLED==="true",paused:!!sales?.paused},orders,jobs:jobs.map(decode),materials,recipes:recipes.map(decode),passports:passports.map(decode),profiles:profiles.map(decode),history,withdrawals,settings:JSON.parse(settings?.config||"{}"),videos,stats,page,days});
@@ -82,9 +82,9 @@ export async function studioAdmin(req,db,body,env){
  const d=await body(req,a==="image"?720000:40000);if(!d||typeof d!=="object")return fail();
  let target="";
  if(a==="job"){
-  if(!uuid(d.id)||!stages.includes(d.stage)||!await first(db,"SELECT id FROM orders WHERE id=?",d.id)||!str(d.lot,160)||!str(d.notes,2000)||!str(d.design,2000)||typeof d.qc!=="boolean"||!d.costs||costs.some(k=>!number(d.costs[k])))return fail();
+  if(!uuid(d.id)||!stages.includes(d.stage)||!await first(db,"SELECT id FROM orders WHERE id=?",d.id)||!str(d.lot,160)||!str(d.notes,2000)||!str(d.design,2000)||typeof d.qc!=="boolean"||(d.rotateLinks!==undefined&&typeof d.rotateLinks!=="boolean")||!d.costs||costs.some(k=>!number(d.costs[k])))return fail();
   const cfg={lot:d.lot,notes:d.notes,design:d.design,qc:d.qc,costs:Object.fromEntries(costs.map(k=>[k,d.costs[k]]))};
-  await run(db,"INSERT INTO studio_jobs(id,stage,config,tracking,approval) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET stage=excluded.stage,decision=CASE WHEN json_extract(studio_jobs.config,'$.design')<>json_extract(excluded.config,'$.design') THEN 'pending' ELSE studio_jobs.decision END,config=excluded.config,updated=CURRENT_TIMESTAMP",d.id,d.stage,JSON.stringify(cfg),random(),random());target=d.id;
+  await run(db,"INSERT INTO studio_jobs(id,stage,config,tracking,approval) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET stage=excluded.stage,decision=CASE WHEN json_extract(studio_jobs.config,'$.design')<>json_extract(excluded.config,'$.design') THEN 'pending' ELSE studio_jobs.decision END,config=excluded.config,tracking=CASE WHEN ?=1 THEN excluded.tracking ELSE studio_jobs.tracking END,approval=CASE WHEN ?=1 THEN excluded.approval ELSE studio_jobs.approval END,updated=CURRENT_TIMESTAMP",d.id,d.stage,JSON.stringify(cfg),random(),random(),+!!d.rotateLinks,+!!d.rotateLinks);target=d.id;
  }else if(a==="image"){
   if(!uuid(d.id)||!["qc","design"].includes(d.kind)||!await first(db,"SELECT id FROM studio_jobs WHERE id=?",d.id)||!validPhoto(d.data))return fail();
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(d.data))),b=>b.toString(16).padStart(2,"0")).join("");
@@ -137,7 +137,7 @@ export async function studioPublic(req,db,readBody){
  if(type==="seller"&&req.method==="GET"){try{const r=await first(db,"SELECT config FROM studio_settings WHERE id=1");return json(JSON.parse(r?.config||"{}"));}catch{return json({});}}
  const key=u.searchParams.get("key");if(!token(key))return json({},404);
  if(req.method==="GET"){
-  if(type==="tracking"){const r=await first(db,"SELECT o.status,o.created_at,j.stage FROM studio_jobs j JOIN orders o ON o.id=j.id WHERE j.tracking=?",key);return json(r||{},r?200:404);}
+  if(type==="tracking"){const r=await first(db,"SELECT o.status,o.created_at,o.kind,o.awb,j.stage FROM studio_jobs j JOIN orders o ON o.id=j.id WHERE j.tracking=?",key);return json(r||{},r?200:404);}
   if(type==="approval"){const r=await first(db,"SELECT j.config,j.decision,i.hash AS revision FROM studio_jobs j LEFT JOIN studio_job_images i ON i.job_id=j.id AND i.kind='design' WHERE j.approval=?",key);return json(r?{design:JSON.parse(r.config).design,decision:r.decision,revision:r.revision||""}:{},r?200:404);}
   if(type==="approval-photo"){const r=await first(db,"SELECT i.data FROM studio_jobs j JOIN studio_job_images i ON i.job_id=j.id AND i.kind='design' WHERE j.approval=?",key);return r?photoReply(r.data):json({},404);}
   if(type==="passport"){const r=await first(db,"SELECT serial,sku,issued FROM studio_passports WHERE public_code=?",key);return json(r||{},r?200:404);}
