@@ -108,7 +108,7 @@ export async function admin(req, env) {
     path === "/admin/" ||
     path === "/admin/index.html" ||
     path === "/admin/admin.js" ||
-    path === "/admin/admin.css" || ["/admin/studio","/admin/studio.html","/admin/studio.js","/admin/studio.css","/admin/qr.js","/admin/whatsapp.js","/admin/whatsapp.css"].includes(path)
+    path === "/admin/admin.css" || ["/admin/studio","/admin/studio.html","/admin/studio.js","/admin/document-center.js","/admin/studio.css","/admin/qr.js","/admin/whatsapp.js","/admin/whatsapp.css"].includes(path)
   ) {
     if (req.method !== "GET" && req.method !== "HEAD") return json({}, 405);
     const target = new URL(req.url);

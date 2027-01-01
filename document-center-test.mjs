@@ -8,6 +8,10 @@ const env={DB:db,ADMIN_KEY:"local-only",ORDERS_ENABLED:"false"};let cookie="";
 async function call(path,status,payload,auth=true,origin="https://shield.example"){const site="https://shield.example";const r=await worker.fetch(new Request(site+path,{method:payload===undefined?"GET":"POST",headers:{Cookie:auth?cookie:"","Content-Type":"application/json",Origin:origin},body:payload===undefined?undefined:JSON.stringify(payload)}),env);assert.equal(r.status,status,path+" "+(r.status!==status?await r.clone().text():""));if(path.endsWith("/login"))cookie=r.headers.get("set-cookie").split(";")[0];return r;}
 const a="/admin/api/",p=a+"studio/packeta",docs=a+"studio/documents",oid=crypto.randomUUID();
 const data={items:[{model:"CORE",quantity:1,construction:"FLEX",finish:"CARBON",hardware:"STEEL"}],country:"ro",locker:"Test point",lockerId:"123",gift:true,giftMessage:"Test gift"};
+env.ASSETS={fetch:async r=>new Response(readFileSync("public"+new URL(r.url).pathname,"utf8"))};
+const asset=await call("/admin/document-center.js",200,undefined,false);
+assert.match(await asset.text(),/ShieldDocumentCenter/);
+await call("/admin/document-center.js",405,{},false);
 await call(docs,401,undefined,false);
 await call(a+"login",200,{key:env.ADMIN_KEY});
 let center=await (await call(docs,200)).json();
