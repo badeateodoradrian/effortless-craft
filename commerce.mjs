@@ -35,8 +35,8 @@ export async function ensureCommerce(db){
   if(typeof db.batch==="function")await db.batch(statements);else for(const statement of statements)await statement.run();
  }
 }
-export async function commerce(db,privateView=false){
- await ensureCommerce(db);
+export async function commerce(db,privateView=false,readOnly=false){
+ if(!readOnly)await ensureCommerce(db);
  const [p,v,ph,s]=await Promise.all([
  db.prepare("SELECT sku,config FROM shop_products").all(),db.prepare("SELECT v.key,v.stock,v.hidden,COALESCE(m.mode,'in_stock') AS mode FROM shop_variants v LEFT JOIN shop_variant_modes m ON v.key=m.key").all(),db.prepare("SELECT key FROM shop_photos").all(),db.prepare("SELECT cfg FROM shop_settings WHERE id=1").first()]);
  const products=skus.map((sku,i)=>{const a=JSON.parse(p.results.find(x=>x.sku===sku)?.config||"{}");return {sku,price:a.price??modelPrices[i],hidden:!!a.hidden,specs:a.specs||{},performance:normalizePerformance(a.performance)||defaultPerformance(sku),...(privateView?{cost:a.cost??null}:{} )}});

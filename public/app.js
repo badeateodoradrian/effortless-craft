@@ -1,12 +1,16 @@
 import {performanceMetrics,performanceFinishes,defaultPerformance,normalizePerformance} from "./performance.mjs";
 import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
 import {variantPhotos,finishGallery} from "./variants/photos.mjs";
-"use strict";
-const direct=location.pathname.match(/^\/(ro|en)\/(air|core|pro|signature|bespoke)\/?$/);
+import {pageCopy,storePath} from "./search-copy.mjs";
+
+// The Worker and browser render the same public content with request-local state.
+export function storefront(initial=null){
+const server=initial!==null;
+const direct=server?null:location.pathname.match(/^\/(ro|en)\/(air|core|pro|signature|bespoke)\/?$/);
 let productVideos={};
 const $ = (s) => document.querySelector(s);
-const modal = $("dialog");
-let en = false,
+const modal = server?null:$("dialog");
+let en = initial?.lang==="en",
   live = false,
   busy = false;
 let bag = [];
@@ -25,7 +29,27 @@ const configStore="shield-product-config-carbon-v1";
 
 let availability = Object.create(null);
 const configurations = ids.map((_,i)=>defaults(i));
-try {
+if(server){
+ shop=initial.shop;
+ prices=ids.map((id,i)=>shop.products[i]?.price??defaultPrices[i]);
+ availability=initial.availability;
+}else{
+ const legacy=location.hash.match(/^#\/(ro|en)\/([a-z]*)(?:\?.*)?$/);
+ if(legacy){
+  const next=storePath(legacy[1],legacy[2]);
+  const dest=new URL(next,location.origin);
+  dest.search=location.search||location.hash.split("?")[1]||"";
+  if(dest.pathname!==location.pathname){location.replace(dest.href);return;}
+  history.replaceState(null,"",dest.href);
+ }
+ const boot=document.querySelector("#store-data");
+ if(boot)try{
+  const catalog=JSON.parse(boot.textContent);
+  shop=catalog.shop;
+  prices=ids.map((id,i)=>shop.products[i]?.price??defaultPrices[i]);
+  availability=catalog.availability;
+ }catch{}
+ try {
  const old=JSON.parse(localStorage.getItem(configStore)||"null");
  if(Array.isArray(old))for(let i=0;i<4;i++){const c=normalizeLine({...old[i],model:ids[i],quantity:1});if(c)configurations[i]={...c};}
 } catch {}
@@ -37,6 +61,7 @@ try {
  const raw=new URLSearchParams(location.search||location.hash.split("?")[1]||"").get("config");
  if(raw){const c=normalizeLine(JSON.parse(raw));if(c)configurations[ids.indexOf(c.model)]={...c};}
 }catch{}
+}
 const esc = v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t = (ro, eng) => (en ? eng : ro);
 function deliveryLabel(mode){
@@ -67,7 +92,8 @@ async function refreshDelivery(){
 const money = (x) =>
   x === null ? t("Cere ofertă", "Get a quote") : x + t(" lei", " RON");
 const nameOf = (i) => "SHIELD " + ids[i].toUpperCase();
-const url = (page = "") => (ids.includes(page)?"/":"/#/") + t("ro","en") + "/" + page;
+const url = (page = "") => storePath(t("ro","en"),page);
+const legalUrl=page=>"/legal.html#/"+t("ro","en")+"/"+page;
 const subtotal = () => bag.reduce((sum,l) => sum+l.quantity*prices[ids.indexOf(l.model)],0);
 const total = () => subtotal()-Math.round(subtotal()*discountPercent/100);
 const amount = () => bag.reduce((sum,l)=>sum+l.quantity,0);
@@ -109,7 +135,7 @@ const nav = () =>
     .join("");
 function header(page) {
   const mark = brand();
-  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><a class="mobile-rewards" href="${url("rewards")}">${t("Recompense", "Rewards")}</a><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="${ids.includes(page)?"/":"/#/"}${l}/${page}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
+  return `<header>${mark}<nav>${nav()}</nav><div class="tools"><a class="mobile-rewards" href="${url("rewards")}">${t("Recompense", "Rewards")}</a><div class="lang">${["ro", "en"].map((l) => `<a lang="${l}" class="${l === t("ro", "en") ? "active" : ""}" href="${storePath(l,page)}">${l.toUpperCase()}</a>`).join("<i>/</i>")}</div>
  <button data-action="bag" aria-label="${t("Coș", "Bag")}">${icon("M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4")}<span id="count">${amount()}</span></button>
  <button class="menu" data-action="menu" aria-label="${t("Meniu", "Menu")}">${icon("M3 8h18M3 16h18")}</button></div></header>`;
 }
@@ -135,7 +161,7 @@ function technologySection() {
   <div class="technology-grid">${visuals.map(([file,ro,eng,description])=>`<figure class="technology-card"><img src="/presentation/${file}.webp" width="1122" height="1402" loading="lazy" decoding="async" alt="${esc(t(ro,eng))}"><figcaption>${aiCaption()}${en?`<p class="technology-translation" lang="en">${esc(description)} <span>PRO · SIGNATURE · BESPOKE</span></p>`:""}</figcaption></figure>`).join("")}</div></section>`;
 }
 function collection() {
-  return `<section id="collection"><h2>${t("Colecția", "The collection")} </h2>
+  return `<section id="collection"><h2>${t("Colecția de portofele SHIELD", "The SHIELD wallet collection")}</h2>
  <div class="collection-guide"><button class="view-preview" data-action="recommend">${t("Găsește modelul potrivit","Find your model")} →</button></div><div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}${(artPhoto(i)||!realPhoto(i))&&i!==4?aiCaption():""}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
 }
 function compare(){
@@ -163,7 +189,7 @@ function updatePerformance(i,finish,focus){
  el.dataset.model=String(i);el.dataset.finish=finish;el.innerHTML=performanceContent(i,finish);
  if(focus)el.querySelector(focus)?.focus({preventScroll:true});
 }
-document.addEventListener("click",e=>{
+if(!server)document.addEventListener("click",e=>{
  const button=e.target.closest?.("[data-performance-model],[data-performance-finish]");if(!button)return;
  const el=$("#performance-content");if(!el)return;
  if(button.hasAttribute("data-performance-model")){const i=Number(button.dataset.performanceModel);updatePerformance(i,configurations[i]?.finish||"CARBON",`[data-performance-model="${i}"]`);}
@@ -232,7 +258,7 @@ function previewMarkup(i,config,view="artistic"){
   const photoLabel=currentView==="artistic"?aiDisclosure()+" · "+t("Prezentare artistică","Artistic presentation")+" · "+config.finish+" · "+config.hardware:gallery?t("Fotografie de referință","Reference photograph")+" · "+config.finish+" · "+({exterior:t("Exterior","Exterior"),interior:t("Interior","Interior"),profile:t("Profil","Profile"),detail:t("Detaliu","Detail"),packaging:t("Ambalaj","Packaging")})[currentView]:t("Fotografie configurație","Configuration photo");
   const spec=[i===4?null:thicknessLabel(config.construction),i===4?null:config.finish,config.hardware,technologyLabel(config.technology),...config.custom.map(v=>v.option)].filter(Boolean).join(" · ");
   return `<div class="variant-stage ${source?"has-photo":""} ${gallery?"original-gallery":""} ${currentView==="artistic"?"artistic-gallery":""}">
-    ${source?`<img tabindex="0" role="button" class="variant-image" data-view="${currentView}" src="${esc(source)}" alt="${esc(gallery?nameOf(i)+" · "+photoLabel:nameOf(i)+" · "+spec)}" width="1100" height="1100" decoding="async">`:""}
+    ${source?`<img tabindex="0" role="button" class="variant-image" fetchpriority="high" data-view="${currentView}" src="${esc(source)}" alt="${esc(gallery?nameOf(i)+" · "+photoLabel:nameOf(i)+" · "+spec)}" width="1100" height="1100" decoding="async">`:""}
     <div class="variant-illustration ${config.finish.toLowerCase()} ${config.hardware.toLowerCase()} ${config.construction.toLowerCase()}" role="img" aria-label="${esc(nameOf(i)+" · "+spec+" · "+label)}">
       <div class="variant-shadow"></div><div class="wallet-side"></div><div class="wallet-face"><i class="wallet-snap top"></i><i class="wallet-snap bottom"></i></div>
     </div>
@@ -263,7 +289,7 @@ function product(i) {
    <article><a class="back" href="${url("collection")}">← ${t("Colecție","Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1>
    ${standard?`<h3 class="configured-price">${money(prices[i])}</h3>`:`<p>${t("Personalizare integrală, realizată pe bază de ofertă individuală.","Fully personalised, made to an individual quote.")}</p>`}
    ${deliveryInfo(i,config)}
-   ${esc(shop.products.find(p=>p.sku===ids[i].toUpperCase())?.specs?.[en?"descriptionEn":"descriptionRo"]||"")}
+   <p class="product-intro">${esc(pageCopy(t("ro","en"),ids[i],shop.products.find(p=>p.sku===ids[i].toUpperCase())).description)}</p>
    <div class="configurator" data-model="${i}" aria-label="${t("Configurează portofelul","Configure your wallet")}">
    ${standard?optionGroup("construction",t("Construcție","Construction"),constructionOptions(i),config.construction,thicknessLabel)+optionGroup("finish",t("Finisaj","Surface finish"),finishes,config.finish):""}
    ${optionGroup("hardware",t("Finisaj capse","Hardware finish"),hardwareFinishes,config.hardware)}
@@ -287,7 +313,7 @@ function syncCustom(i,container){
   }
 
 }
-document.addEventListener("change",e=>{
+if(!server)document.addEventListener("change",e=>{
   const input=e.target,container=input.closest?.(".configurator");if(!container)return;
   const i=Number(container.dataset.model),c=configurations[i];if(!c)return;
   if(input.name==="custom-option"){
@@ -314,7 +340,7 @@ function legalLinks() {
     ["anpc", "ANPC"]
   ];
   return `<div class="store-legal" role="navigation" aria-label="${t("Informații legale","Legal information")}">
-    ${links.map(([key,label])=>`<a href="/legal.html${url(key)}">${label}</a>`).join("")}
+    ${links.map(([key,label])=>`<a href="${legalUrl(key)}">${label}</a>`).join("")}
     <a href="https://reclamatiisal.anpc.ro/" rel="noopener noreferrer">SAL</a>
   </div>`;
 }
@@ -325,7 +351,7 @@ function rewardsSection(){
  <div id="reward-feedback" hidden><label>${t("Feedbackul tău","Your feedback")}<textarea name="feedback" rows="7" disabled placeholder="${t("Spune-ne ce ți-a plăcut și ce putem îmbunătăți.","Tell us what you liked and what we could improve.")}"></textarea></label></div>
  <div id="reward-destination" hidden aria-live="polite"><h3>${t("easybox de returnare","Return easybox")}</h3><p id="return-locker"></p><p>${t("Nu depune portofelul înainte de a primi instrucțiunile de expediere și codul de acces.","Do not deposit the wallet before receiving the shipping instructions and access code.")}</p></div>
  <p class="reward-terms">${t("Pentru clienții SHIELD. Codul se emite după verificarea achiziției și a feedbackului sau după primirea portofelului. Un cod individual, valabil 180 de zile, pentru o singură comandă, necumulabil; exclude BESPOKE. Costul predării se confirmă înainte de expediere. O solicitare per tip și adresă de email.","For SHIELD customers. A code is issued after purchase and feedback verification or receipt of the wallet. Individual code, valid 180 days for one order, not combinable; excludes BESPOKE. Return shipping cost is confirmed before dispatch. One request per type and email address.")}</p>
- <label class="reward-choice"><input name="privacy" type="checkbox" required><span>${t("Am citit","I have read")} <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","the Privacy Policy")}</a>. ${t("Datele sunt folosite exclusiv pentru verificarea și gestionarea solicitării.","Details are used solely to verify and manage this request.")}</span></label>
+ <label class="reward-choice"><input name="privacy" type="checkbox" required><span>${t("Am citit","I have read")} <a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","the Privacy Policy")}</a>. ${t("Datele sunt folosite exclusiv pentru verificarea și gestionarea solicitării.","Details are used solely to verify and manage this request.")}</span></label>
  <div hidden aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><button class="cta" type="submit" ${live?"":"disabled"}>${t("Trimite solicitarea","Submit request")}${arrow}</button><p id="reward-result" role="status" aria-live="polite">${live?"":t("Solicitările de recompense sunt momentan indisponibile.","Reward requests are currently unavailable.")}</p></form></section>`;
 }
 function bindRewards(){
@@ -337,20 +363,12 @@ function bindRewards(){
  f.onsubmit=async e=>{e.preventDefault();if(!live)return;const button=f.querySelector("button"),out=f.querySelector("#reward-result"),raw=Object.fromEntries(new FormData(f));button.disabled=true;
  try{const r=await fetch("/api/rewards",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...raw,lang:t("ro","en"),privacy:raw.privacy==="on"}),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();f.reset();sync();out.textContent=t("Solicitarea a fost înregistrată. Te contactăm pentru verificare.","Request received. We will contact you to verify it.");}catch{out.textContent=t("Solicitarea nu a putut fi transmisă. Verifică datele și reîncearcă.","Could not submit. Check your details and retry.");}finally{button.disabled=false;}};
 }
-function render() {
-  if (modal.open) modal.close();
-  const [, lang, page = ""] = location.hash?location.hash.split("?")[0].split("/"):direct||["","ro",""];
-  en = lang === "en";
-  const i = ids.indexOf(page);
-  document.documentElement.lang = t("ro", "en");
-  document.title = (i < 0 ? "SHIELD" : nameOf(i)) + " — Effortless Craft";
-  let canonical=document.querySelector('link[rel=canonical]');if(!canonical){canonical=document.createElement("link");canonical.rel="canonical";document.head.append(canonical);}canonical.href=location.origin+(i>=0?"/"+t("ro","en")+"/"+ids[i]:"/");
-  $("#site").innerHTML =
-    header(page) +
+function markup(page,i){
+ return     header(page) +
     "<main>" +
     (i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
     (i>=0?performanceSection(i):technologySection()) + collection() + compare() + (i<0?performanceSection(1):"") +
-    info(i>=0) + rewardsSection() +
+    info(i>=0&&modelVisible(2)) + rewardsSection() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
     (shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><a href="' +
@@ -358,6 +376,19 @@ function render() {
     '">↑ ' +
     t("Acasă", "Home") +
     "</a></footer>";
+}
+if(server)return markup(initial.id,ids.indexOf(initial.id));
+function render() {
+  if (modal.open) modal.close();
+  if(/^#\/(ro|en)\/[a-z]*(?:\?.*)?$/.test(location.hash)){location.reload();return;}
+  const lang=direct?.[1]||(location.pathname.startsWith("/en/")?"en":"ro");
+  const section=location.hash.slice(1);
+  const page=direct?.[2]||(["technology","collection","compare","design","delivery","faq","rewards"].includes(section)?section:"");
+  en=lang==="en";
+  const i=ids.indexOf(page);
+  document.documentElement.lang=lang;
+  document.title=pageCopy(lang,ids[i]).title;
+  $("#site").innerHTML=markup(page,i);
   if(i>=0&&modelVisible(i))updatePreview(i);
   bindRewards();
   if (["technology", "collection", "compare", "design", "delivery", "faq", "rewards"].includes(page))
@@ -463,7 +494,7 @@ function checkout(quote) {
      : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
  ${!quote&&shop.settings.gift?`<label class="gift-choice"><input type="checkbox" name="gift" value="yes">${t("Solicit ambalaj cadou (confirmat ulterior)","Request gift packaging (confirmed later)")}</label>`:""}
- <p class="checkout-legal"><a href="/legal.html${url("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="/legal.html${url("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="/legal.html${url("returns")}" target="_blank" rel="noopener">${t("Retur","Returns")}</a> · <a href="/legal.html${url("warranty")}" target="_blank" rel="noopener">${t("Garanție","Guarantee")}</a></p><p class="note">${t("Livrarea standard este gratuită. La retragerea voluntară suportați costul direct al returului. Excepția pentru produsele personalizate individual se comunică înainte de comandă.","Standard delivery is free. For voluntary withdrawal you bear the direct return shipping cost. Any exception for individually personalised goods is disclosed before ordering.")}</p>
+ <p class="checkout-legal"><a href="${legalUrl("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="${legalUrl("returns")}" target="_blank" rel="noopener">${t("Retur","Returns")}</a> · <a href="${legalUrl("warranty")}" target="_blank" rel="noopener">${t("Garanție","Guarantee")}</a></p><p class="note">${t("Livrarea standard este gratuită. La retragerea voluntară suportați costul direct al returului. Excepția pentru produsele personalizate individual se comunică înainte de comandă.","Standard delivery is free. For voluntary withdrawal you bear the direct return shipping cost. Any exception for individually personalised goods is disclosed before ordering.")}</p>
  <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
   );
@@ -561,7 +592,7 @@ document.addEventListener("click", (e) => {
   const { action, i } = button.dataset;
   switch (action) {
     case "recommend": {
-      show(t("Alege SHIELD","Choose your SHIELD"),`<div class="links">${[[0,t("Buget 69 lei","RON 69 budget")],[1,t("Model de zi cu zi","Everyday model")],[2,t("NFC sau protecție RFID","NFC or RFID protection")],[3,t("Personalizare de până la două opțiuni","Up to two personalisation choices")],[4,t("Configurație complet personalizată","Fully custom configuration")]].filter(([n])=>modelVisible(n)).map(([n,label])=>`<a href="${url(ids[n])}">${esc(label)} · ${nameOf(n)}</a>`).join("")}</div>`);
+      show(t("Alege SHIELD","Choose your SHIELD"),`<div class="links">${[[0,money(prices[0])],[1,t("Model de zi cu zi","Everyday model")],[2,t("NFC sau protecție RFID","NFC or RFID protection")],[3,t("Personalizare de până la două opțiuni","Up to two personalisation choices")],[4,t("Configurație complet personalizată","Fully custom configuration")]].filter(([n])=>modelVisible(n)).map(([n,label])=>`<a href="${url(ids[n])}">${esc(label)} · ${nameOf(n)}</a>`).join("")}</div>`);
       break;
     }
     case "menu":
@@ -630,9 +661,10 @@ document.addEventListener("keydown",e=>{if(e.target.matches?.("#variant-preview 
 let swipe=null;document.addEventListener("touchstart",e=>{if(e.target.closest("#variant-preview"))swipe={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
 document.addEventListener("touchend",e=>{if(!swipe)return;const dx=e.changedTouches[0].clientX-swipe.x,dy=e.changedTouches[0].clientY-swipe.y;swipe=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy))return;const buttons=[...document.querySelectorAll(".gallery-controls button")],index=buttons.findIndex(b=>b.getAttribute("aria-pressed")==="true");if(buttons.length>1)buttons[(index+(dx<0?1:buttons.length-1))%buttons.length].click();},{passive:true});
 render();
-refreshDelivery();loadShop();
+if(!$("#store-data")){refreshDelivery();loadShop();}
 fetch("/api/studio/videos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.videos){productVideos=Object.fromEntries(d.videos.map(v=>[v.sku,v.url]));if(Object.keys(productVideos).length&&!modal.open)render();}}).catch(()=>{});
 window.addEventListener("focus",refreshDelivery);
+window.addEventListener("pageshow",e=>{if(e.persisted)loadShop();});
 if (location.protocol !== "file:")
   fetch("/api/status", { cache: "no-store" })
     .then((r) => r.json())
@@ -643,7 +675,5 @@ if (location.protocol !== "file:")
       if(live&&rewardResult)rewardResult.textContent="";
     })
     .catch(() => {});
-
-
-
-
+}
+if(typeof document!=="undefined")storefront();
