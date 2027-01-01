@@ -22,6 +22,7 @@ const dashboard={orders:[order],products:[{sku:"CORE",price:99,stock:1,mode:"in_
 const studio={orders:[order],jobs:[],materials:[],recipes:[],passports:[],profiles:[],history:[],withdrawals:[],settings:{},videos:[],stats:{},sales:{cloudflareEnabled:false,paused:true}};
 const sandbox={document:{querySelector:()=>root},location:{origin:"https://test.invalid"},fetch:async(url)=>({ok:true,status:200,json:async()=>url.includes("studio/overview")?studio:url.includes("rewards")?{requests:[],destination:null}:dashboard}),setInterval:()=>0,console,Intl,URL,JSON,window:null};
 sandbox.window=sandbox;const ctx=vm.createContext(sandbox);
+vm.runInContext(readFileSync("public/admin/whatsapp.js","utf8"),ctx);
 vm.runInContext(readFileSync("public/admin/studio.js","utf8"),ctx);
 vm.runInContext(readFileSync("public/admin/admin.js","utf8"),ctx);
 const flush=()=>new Promise(r=>setImmediate(r));
@@ -31,14 +32,14 @@ assert.match(root.querySelector("#studio-panel").innerHTML,/Indicatori/);
 assert.equal((root.innerHTML.match(/<nav /g)||[]).length,1);
 assert.doesNotMatch(root.innerHTML,/Administrare clasică|href="\/admin\/studio"/);
 const sections={
- orders:[/data-order=/,/name="status"/,/name="cod_status"/,/name="awb"/,/data-action="job"/,/Documente \/ PDF/,/Copiază datele Packeta/],
+ orders:[/data-order=/,/name="status"/,/name="cod_status"/,/name="awb"/,/data-action="job"/,/Documente \/ PDF/,/Copiază datele Packeta/,/Notificări WhatsApp/,/data-wa-type="confirmed"/,/data-wa-type="shipped"/,/data-wa-type="cancelled"/,/data-wa-type="custom"/,/data-wa-type="history"/],
  products:[/data-sku="CORE"/,/data-shop="product"/,/data-shop="variant"/],
  media:[/data-shop="photo"/,/data-action="video"/],
  rewards:[/data-shop="discount"/,/reward-panel/],
  customers:[/Clienți/],shipping:[/Expedieri Packeta/],cash:[/Rambursuri/],
  withdrawals:[/Solicitări de retragere/],materials:[/data-action="material"/,/data-action="recipe"/],
  passports:[/data-shop="certificate"/,/data-action="passport"/],profiles:[/data-action="profile"/],
- settings:[/data-shop="settings"/,/data-action="settings"/,/data-action="sales"/,/id="backup"/],audit:[/Ultimele 100 de evenimente/]
+ settings:[/data-shop="settings"/,/data-action="settings"/,/data-action="sales"/,/id="backup"/,/Șabloane notificări WhatsApp/],audit:[/Ultimele 100 de evenimente/]
 };
 for(const [tab,patterns] of Object.entries(sections)){
  vm.runInContext("tab="+JSON.stringify(tab)+";render()",ctx);await flush();

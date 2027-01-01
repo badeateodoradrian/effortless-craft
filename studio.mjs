@@ -74,7 +74,7 @@ export async function studioAdmin(req,db,body,env){
   }
   if(a==="export"){
    const table=u.searchParams.get("table");
-   const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination"];
+   const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination","whatsapp_templates","whatsapp_notifications"];
    if(!allowed.includes(table))return fail();
    const offset=Math.max(0,Math.min(1000000,parseInt(u.searchParams.get("offset")||"0",10)||0));
    const limit=["shop_photos","studio_job_images","reward_feedback"].includes(table)?1:20;

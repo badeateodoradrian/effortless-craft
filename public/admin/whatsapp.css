@@ -1,0 +1,21 @@
+.wa-order{border:1px solid #44402e;border-radius:8px;margin:12px 0;padding:12px;background:#111}
+.wa-order h3{display:flex;align-items:center;gap:7px;color:var(--accent);font-size:15px;margin:0 0 9px}
+.wa-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.wa-buttons button,.wa-buttons a,.wa-dialog button{min-height:44px;font-size:13px;border:1px solid #555;border-radius:7px;padding:8px 11px;background:#181818;color:#eee}
+.wa-buttons a{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.wa-buttons a.wa-primary,.wa-dialog button.primary{background:var(--accent);color:#090909;font-weight:650;border-color:var(--accent)}
+.wa-buttons button:hover,.wa-buttons a:hover{border-color:var(--accent)}
+.wa-dialog{color:#f5f5f5;background:#151515;border:1px solid #706033;border-radius:12px;padding:16px;width:min(620px,96vw);max-height:90dvh;overflow:auto;overflow-wrap:anywhere}
+.wa-dialog::backdrop{background:#000b}
+.wa-dialog header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 0 10px;margin-bottom:12px}
+.wa-dialog h2{color:var(--accent);font-size:20px;margin:0}
+.wa-dialog header button{font-size:24px;padding:4px 12px}
+.wa-dialog form{display:grid;gap:10px}
+.wa-dialog label,.wa-settings label{display:grid;gap:6px}
+.wa-dialog input,.wa-dialog textarea,.wa-settings textarea{width:100%;min-width:0;font:inherit;font-size:16px}
+.wa-message{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;background:#0a0a0a;border:1px solid #333;border-radius:6px;padding:12px}
+.wa-history article{margin:8px 0;padding:12px;border:1px solid #383838}
+.wa-state,#wa-state{color:var(--accent)}
+.wa-settings code{overflow-wrap:anywhere;color:var(--accent)}
+.wa-dialog button:disabled{opacity:.45}
+@media(max-width:600px){.wa-order .wa-buttons button{flex:1 1 135px}.wa-dialog .wa-buttons a{width:100%;justify-content:center}.wa-dialog{max-height:92dvh;padding:12px}}

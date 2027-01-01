@@ -7,7 +7,8 @@ import {readFileSync,openSync,closeSync,unlinkSync} from "node:fs";
 import {ensureCommerce} from "./commerce.mjs";
 import {ensureStudio} from "./studio.mjs";
 import {ensureRewards} from "./rewards.mjs";
-const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination"];
+import {ensureWhatsApp} from "./whatsapp.mjs";
+const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination","whatsapp_templates","whatsapp_notifications"];
 const [, , source, target]=process.argv;
 if(!source||target===":memory:"){console.error("Usage: node studio-restore.mjs backup.json [new-database.sqlite]");process.exit(1);}
 const backup=JSON.parse(readFileSync(source,"utf8"));
@@ -18,7 +19,7 @@ try{
  db=new DatabaseSync(target||":memory:");
  db.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
  const wrapper={prepare(sql){const stmt=db.prepare(sql);const b=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({success:true,meta:stmt.run(...args)})});return {...b(),bind:b};}};
- await ensureCommerce(wrapper);await ensureStudio(wrapper);await ensureRewards(wrapper);
+ await ensureCommerce(wrapper);await ensureStudio(wrapper);await ensureRewards(wrapper);await ensureWhatsApp(wrapper);
  db.exec("BEGIN; DROP TRIGGER IF EXISTS reward_claim; DROP TRIGGER IF EXISTS shop_confirm_stock; DROP TRIGGER IF EXISTS studio_order_audit;");
  for(const t of allowed){
   if(!(t in backup.tables))continue;
@@ -31,7 +32,7 @@ try{
   }
  }
  db.exec("COMMIT");
- await ensureCommerce(wrapper);await ensureStudio(wrapper);await ensureRewards(wrapper);
+ await ensureCommerce(wrapper);await ensureStudio(wrapper);await ensureRewards(wrapper);await ensureWhatsApp(wrapper);
  if(db.prepare("PRAGMA integrity_check").get().integrity_check!=="ok")throw Error("SQLite integrity check failed");
  console.log("Backup verified. "+(target?"New local database created.":"No database file written.")+" Tables: "+Object.keys(backup.tables).length+". No production data changed.");
  db.close();

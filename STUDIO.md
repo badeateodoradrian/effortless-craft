@@ -15,3 +15,15 @@
   `node studio-restore.mjs backup.json new-shield.sqlite`
   Requires Node.js 24+. Existing files are never overwritten. Cloudflare production recovery must be performed separately, after verifying the backup. Authentication credentials are intentionally excluded.
 - Run Node 24+ tests: `node test.mjs && node admin-test.mjs && node commerce-test.mjs && node rewards-test.mjs && node studio-test.mjs`.
+
+## Notificări WhatsApp
+
+Din Comenzi & atelier, deschide unul dintre cele patru tipuri de notificare, completează câmpurile, pregătește mesajul și verifică previzualizarea. Alege Deschide aplicația WhatsApp (`whatsapp://send`) sau alternativa `https://wa.me/`. Browserul nu poate determina fiabil dacă aplicația este instalată sau dacă mesajul a fost transmis. Fallback-ul este explicit, disponibil și atunci când deschiderea directă nu funcționează; nu se deschide o a doua conversație automat.
+
+Telefonul, numele și ID-ul integral al comenzii provin din D1. Numărul este validat sintactic în format internațional; existența contului WhatsApp nu este verificată. AWB-ul este salvat în câmpul existent al comenzii, iar curierul și linkul sunt păstrate împreună cu mesajul pregătit. Starea comenzii, stocul și rambursul se gestionează prin mecanismele existente.
+
+Șabloanele editabile se găsesc în Setări & backup → Șabloane notificări WhatsApp. Câmpurile dinamice sunt documentate în interfață; `{mesaj}` trebuie păstrat în șablonul personalizat. Tabelele private `whatsapp_templates` și `whatsapp_notifications` sunt create automat la prima accesare autorizată și incluse în exportul privat.
+
+Istoricul separă mesajele pregătite, încercările de deschidere (prima și ultima, cu numărul de încercări) și confirmarea manuală a trimiterii. Deschiderea este solicitată în gestul de click și înregistrată concomitent prin cerere same-origin keepalive. Nu se confirmă deschiderea efectivă a aplicației, trimiterea, livrarea sau citirea. Nicio cerere WhatsApp nu este făcută de Worker. Nu se utilizează servicii sau abonamente suplimentare.
+
+Verificare locală: `node whatsapp-test.mjs`.

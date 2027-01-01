@@ -1,3 +1,4 @@
+import {whatsappAdmin} from "./whatsapp.mjs";
 import {studioAdmin,audit,ensureStudio,salesLive} from "./studio.mjs";
 import {rewardsList,reviewReward,rewardDestination,saveRewardDestination,rewardMessage} from "./rewards.mjs";
 import {commerce,saveCommerce,ensureCommerce} from "./commerce.mjs";
@@ -105,7 +106,7 @@ export async function admin(req, env) {
     path === "/admin/" ||
     path === "/admin/index.html" ||
     path === "/admin/admin.js" ||
-    path === "/admin/admin.css" || ["/admin/studio","/admin/studio.html","/admin/studio.js","/admin/studio.css","/admin/qr.js"].includes(path)
+    path === "/admin/admin.css" || ["/admin/studio","/admin/studio.html","/admin/studio.js","/admin/studio.css","/admin/qr.js","/admin/whatsapp.js","/admin/whatsapp.css"].includes(path)
   ) {
     if (req.method !== "GET" && req.method !== "HEAD") return json({}, 405);
     const target = new URL(req.url);
@@ -162,6 +163,7 @@ export async function admin(req, env) {
       });
     }
     if (!(await authorised(req, secret))) return json({ error: "auth" }, 401);
+    if (path.startsWith("/admin/api/whatsapp/")) return await whatsappAdmin(req,env.DB,body);
     if (path.startsWith("/admin/api/studio/")) return await studioAdmin(req,env.DB,body,env);
     if (path === "/admin/api/logout" && method === "POST")
       return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
