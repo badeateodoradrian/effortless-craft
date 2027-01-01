@@ -34,7 +34,7 @@ try{
   }
  }
  db.exec("COMMIT");
- await ensureCommerce(wrapper);await ensureStudio(wrapper);await ensureRewards(wrapper);await ensureWhatsApp(wrapper);
+ await ensureCommerce(wrapper);await ensureStudio(wrapper);await ensureRewards(wrapper);await ensureWhatsApp(wrapper);await ensureWorkflow(wrapper);await ensureReviews(wrapper);
  if(db.prepare("PRAGMA integrity_check").get().integrity_check!=="ok")throw Error("SQLite integrity check failed");
  console.log("Backup verified. "+(target?"New local database created.":"No database file written.")+" Tables: "+Object.keys(backup.tables).length+". No production data changed.");
  db.close();

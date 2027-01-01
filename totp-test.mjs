@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {codeAt,decodeSecret,verifyTotp} from "./totp.mjs";
+import {DatabaseSync} from "node:sqlite";
+const key=decodeSecret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+assert.equal(await codeAt(key,1,8),"94287082");
+const sql=new DatabaseSync(":memory:");const db={prepare(x){const s=sql.prepare(x);return {run:()=>({meta:s.run()}),bind(...a){return {run:()=>({meta:s.run(...a)})}}}}};
+const code=await codeAt(key,Math.floor(Date.now()/30000));
+assert.equal(await verifyTotp(db,"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",code),true);
+assert.equal(await verifyTotp(db,"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",code),false);
+assert.equal(await verifyTotp(db,"bad",code),false);
+console.log("RFC 6238 reference vector and replay rejection passed");

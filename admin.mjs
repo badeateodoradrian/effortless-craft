@@ -1,3 +1,4 @@
+import {verifyTotp} from "./totp.mjs";
 import {whatsappAdmin} from "./whatsapp.mjs";
 import {studioAdmin,audit,ensureStudio,salesLive} from "./studio.mjs";
 import {rewardsList,reviewReward,rewardDestination,saveRewardDestination,rewardMessage} from "./rewards.mjs";
@@ -150,7 +151,7 @@ export async function admin(req, env) {
       const validPassword = configured
         ? equal(await sign(baseSecret, "verify:" + data.key), await sign(baseSecret, "verify:" + baseSecret))
         : equal(await passwordHash(data.key, fallback.salt), fallback.verifier);
-      if (!validPassword)
+      if (!validPassword || (env.ADMIN_TOTP_SECRET && !await verifyTotp(env.DB,env.ADMIN_TOTP_SECRET,data.otp)))
         return json({ error: "auth" }, 401);
       const expiry = Math.floor(Date.now() / 1000) + 3600,
         nonce = toHex(crypto.getRandomValues(new Uint8Array(16)));

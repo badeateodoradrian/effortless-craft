@@ -68,14 +68,14 @@ function login(error = "") {
   window.ShieldWhatsApp.reset();
   tab="dashboard";currentPage=0;filter="";
   data = null;
-  root.innerHTML = `<article class="login"><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>EFFORTLESS CRAFT STUDIO</h1><p>Acces privat pentru administrarea magazinului.</p><form id="login"><label>Parolă de administrator<input type="password" name="key" autocomplete="current-password" maxlength="512" required></label><div class="error" role="alert">${esc(error)}</div><button class="primary">Autentificare</button></form><a href="/">Înapoi la magazin</a></article>`;
+  root.innerHTML = `<article class="login"><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>EFFORTLESS CRAFT STUDIO</h1><p>Acces privat pentru administrarea magazinului.</p><form id="login"><label>Parolă de administrator<input type="password" name="key" autocomplete="current-password" maxlength="512" required></label><label>Cod autentificator (dacă este configurat)<input name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label><div class="error" role="alert">${esc(error)}</div><button class="primary">Autentificare</button></form><a href="/">Înapoi la magazin</a></article>`;
   root.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.currentTarget,
       b = f.querySelector("button");
     b.disabled = true;
     try {
-      await api("login", { key: f.key.value });
+      await api("login", { key: f.key.value, otp: f.otp.value });
       f.reset();
       await load();
     } catch (e) {

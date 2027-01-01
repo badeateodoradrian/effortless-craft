@@ -30,3 +30,7 @@ Verificare locală: `node whatsapp-test.mjs`.
 
 ## Planificare atelier
 Panoul ASTĂZI afișează comenzi active, termene și contacte. Calendarul avertizează în funcție de capacitatea exprimată în comenzi pe zi. Termenul din prima confirmare manuală WhatsApp se salvează automat; modificarea ulterioară se face explicit în fișă. Statusul poate fi actualizat opțional la confirmarea manuală. Rezervă materialele conform rețetei după confirmare; consumul și eliberarea sunt acțiuni explicite, consumul nu se aplică de două ori. Anularea eliberează rezervările neconsumate. Urmărirea publică a stadiului este dezactivată; linkurile vechi deschid doar formularul de retragere, dacă sunt valide. În setări, deconectarea tuturor dispozitivelor invalidează sesiunile. Nu sunt generate AWB-uri și comenzile reale rămân dezactivate.
+
+## Autentificare opțională în doi pași
+Pentru activare configurează secretul Cloudflare ADMIN_TOTP_SECRET (Base32, minimum 20 bytes aleatori) și același secret în aplicația autentificator. Nu stoca secretul în GitHub. Codul este obligatoriu la autentificare doar când secretul este configurat. Păstrează o copie de recuperare offline și accesul Cloudflare. Codurile deja folosite sunt respinse. Deconectează toate sesiunile după activare.
+Recenzii: din fișa comenzii livrate, trimite linkul de recenzie verificată; textul anonim este publicat după moderare. Nu publica date personale. Recompensele rămân independente de evaluare.
