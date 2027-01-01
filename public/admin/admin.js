@@ -124,7 +124,7 @@ function dispatchText(o) {
     d.carrierId ? "ID transportator: " + d.carrierId : "",
     d.lockerSource === "packeta" ? "Packeta · " + (d.lockerVerified ? "validat la comandă" : "verifică înainte de expediere") : "Locație istorică · verifică înainte de expediere",
     "Ramburs: " + money(o.total_ron),
-    d.gift?"Ambalaj cadou solicitat":"",d.observations?"Observații client: "+d.observations:"",d.discount?"Reducere: "+money(d.discount):"",d.cost!=null?"Marjă brută estimată: "+money(o.total_ron-d.cost):"",
+    d.gift?"Ambalaj cadou solicitat":"",d.giftMessage?"Mesaj cadou: "+d.giftMessage:"",d.observations?"Observații client: "+d.observations:"",d.discount?"Reducere: "+money(d.discount):"",d.cost!=null?"Marjă brută estimată: "+money(o.total_ron-d.cost):"",
     ...(d.items || []).map((x) => [
       `SHIELD ${x.model} × ${x.quantity}`,
       (x.construction==="SLIM"?"FLEX":x.construction==="SOLID"?"RIGID":x.construction),x.finish,x.hardware,x.technology,
@@ -200,12 +200,12 @@ async function loadRewards(){
  }catch(e){panel.textContent=message(e);}
 }
 const navGroups=[
- ["Activitate", [["dashboard","Panou general"],["analytics","Analytics"],["orders","Comenzi & atelier"],["customers","Clienți"],["shipping","Expedieri"],["cash","Rambursuri"],["withdrawals","Retururi"]]],
- ["Magazin", [["products","Produse & stocuri"],["media","Fotografii & video"],["rewards","Recompense & reduceri"]]],
+ ["Activitate", [["dashboard","Panou general"],["analytics","Analytics"],["orders","Comenzi & atelier"],["customers","Clienți"],["shipping","Expedieri"],["cash","Rambursuri"],["withdrawals","Retururi"],["service","Garanții & reparații"]]],
+ ["Magazin", [["products","Produse & stocuri"],["media","Fotografii & video"],["rewards","Recompense & reduceri"],["reviews","Recenzii verificate"]]],
  ["Atelier", [["materials","Materiale & rețete"],["passports","Pașapoarte & certificate"],["profiles","NFC digital"]]],
  ["Sistem", [["settings","Setări & backup"],["audit","Istoric"]]]
 ];
-const studioTabs={dashboard:"dashboard",analytics:"analytics",orders:"atelier",materials:"materials",passports:"passports",profiles:"profiles",media:"video",withdrawals:"withdrawals",settings:"settings",audit:"audit"};
+const studioTabs={service:"service",reviews:"reviews",dashboard:"dashboard",analytics:"analytics",orders:"atelier",materials:"materials",passports:"passports",profiles:"profiles",media:"video",withdrawals:"withdrawals",settings:"settings",audit:"audit"};
 function render() {
   const s=data.stats,studio=studioTabs[tab];
   const classic=tab==="products"?products()+shopEditor("products"):tab==="media"?shopEditor("media"):tab==="passports"?shopEditor("passports"):tab==="settings"?shopEditor("settings")+window.ShieldWhatsApp.settings()+'<article><h2>Securitate</h2><button id="revoke-all">Deconectează toate dispozitivele</button></article>':tab==="rewards"?shopEditor("rewards")+`<h2>Recompense SHIELD</h2><div id="reward-panel">Se încarcă…</div>`:tab==="customers"?customers():tab==="cash"?`<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează starea rambursului în fișa comenzii.</p>`:tab==="shipping"?shipping():"";

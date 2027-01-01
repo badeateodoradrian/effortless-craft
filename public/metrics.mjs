@@ -4,6 +4,7 @@ export function setupMetrics({language,model,privacy}){
  let consent="";try{consent=localStorage.getItem(key)||"";}catch{}
  const en=language==="en",t=(ro,english)=>en?english:ro;
  function source(){
+  try{const source=new URL(location.href).searchParams.get("utm_source")?.toLowerCase();if(["google","bing"].includes(source))return source;if(["facebook","instagram","tiktok","linkedin","pinterest","youtube","meta"].includes(source))return "social";if(source)return "campaign";}catch{}
   try{const u=new URL(document.referrer);if(u.origin===location.origin)return "internal";
    const h=u.hostname.toLowerCase();if(/(^|\.)google\.[a-z.]+$/.test(h))return "google";
    if(/(^|\.)bing\.com$/.test(h))return "bing";

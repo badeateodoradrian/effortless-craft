@@ -1,3 +1,4 @@
+import {reviewsPublic} from "./reviews.mjs";
 import {collectMetric} from "./analytics.mjs";
 import {searchPage} from "./seo.mjs";
 import {submitReward,rewardDiscount} from "./rewards.mjs";
@@ -75,6 +76,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/"))
       return admin(request, env);
+    if(["/api/studio/review","/api/studio/reviews"].includes(url.pathname)){try{return await reviewsPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
     if(url.pathname.startsWith("/api/studio/")){try{return await studioPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
     if(["/","/index.html","/ro","/en","/robots.txt","/sitemap.xml"].includes(url.pathname)||/^\/(ro|en)\//.test(url.pathname))return searchPage(request,env);
     if(url.pathname==="/api/metrics")return collectMetric(request,env.DB,body);
@@ -146,6 +148,7 @@ export default {
        let percent=0;const code=typeof payload.discount==="string"?payload.discount:"";
        if(code){const r=code.startsWith("SR-")?await rewardDiscount(env.DB,code,values[4]):await discount(env.DB,code);if(!r)return invalid();percent=r.percent;}
        const reduction=Math.round(subtotal*percent/100);values[7]=subtotal-reduction;
+       if(shop.settings.gift&&payload.gift===true&&payload.giftMessage!==undefined){if(!valid(payload.giftMessage,0,250))return invalid();d.giftMessage=payload.giftMessage.trim();}
        Object.assign(d,{subtotal,discount:reduction,discountCode:code,gift:shop.settings.gift&&payload.gift===true,cost:costKnown?cost:null});
        if(payload.expectedTotal!==undefined&&payload.expectedTotal!==values[7])return reply({error:"price_changed"},409);
       }

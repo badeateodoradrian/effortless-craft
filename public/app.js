@@ -302,7 +302,7 @@ function product(i) {
    <p class="config-hint"><button type="button" class="view-preview" data-action="share-config" data-i="${i}">${t("Distribuie configurația","Share configuration")} ↗</button></p><p class="config-error" id="config-error" role="alert">${variantAllowed(i,config)?"":t("Această combinație este indisponibilă.","This combination is unavailable.")}</p>
    </div>
    ${standard?`<button class="cta" data-action="add" data-i="${i}">${t("Comandă","Order now")}${arrow}</button>${benefits()}`:`<button class="cta" data-action="quote" data-i="4">${money(null)}${arrow}</button>`}
-   ${specs(i)}<div class="mobile-buy"><strong>${money(prices[i])}</strong><button class="cta" data-action="${standard?"add":"quote"}" data-i="${i}">${standard?t("Comandă","Order now"):money(null)}</button></div>
+   ${specs(i)}<section id="verified-reviews" hidden></section><div class="mobile-buy"><strong>${money(prices[i])}</strong><button class="cta" data-action="${standard?"add":"quote"}" data-i="${i}">${standard?t("Comandă","Order now"):money(null)}</button></div>
    </article></section>`;
 }
 function syncCustom(i,container){
@@ -394,7 +394,7 @@ function render({preserveScroll=false}={}) {
   document.documentElement.lang=lang;
   document.title=pageCopy(lang,ids[i]).title;
   $("#site").innerHTML=markup(page,i);
-  if(i>=0&&modelVisible(i))updatePreview(i,activeView);
+  if(i>=0&&modelVisible(i)){updatePreview(i,activeView);const box=$("#verified-reviews");if(box)fetch("/api/studio/reviews?sku="+ids[i].toUpperCase()).then(r=>r.json()).then(d=>{if(!box.isConnected||!d.reviews?.length)return;box.hidden=false;box.innerHTML=`<h3>${t("Recenzii ale cumpărătorilor verificați","Verified buyer reviews")}</h3>${d.reviews.map(r=>`<article class="verified-review"><b aria-label="${esc(r.rating)}/5">${"★".repeat(Math.max(0,Math.min(5,Number(r.rating)||0)))}</b><p>${esc(r.message)}</p><small>${esc(r.day)}</small></article>`).join("")}`;}).catch(()=>{});}
   bindRewards();
   if(preserveScroll)return;
   if(section&&document.getElementById(section))document.getElementById(section).scrollIntoView({block:"start"});
@@ -499,7 +499,7 @@ function checkout(quote) {
      ? `<p>${t("Te contactăm pentru stabilirea detaliilor și a ofertei.","We contact you to agree the details and quote.")}</p>`
      : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
- ${!quote&&shop.settings.gift?`<label class="gift-choice"><input type="checkbox" name="gift" value="yes">${t("Solicit ambalaj cadou (confirmat ulterior)","Request gift packaging (confirmed later)")}</label>`:""}
+ ${!quote&&shop.settings.gift?`<label class="gift-choice"><input type="checkbox" name="gift" value="yes">${t("Solicit ambalaj cadou (confirmat ulterior)","Request gift packaging (confirmed later)")}</label><label>${t("Mesaj cadou (opțional)","Gift message (optional)")}<textarea name="giftMessage" maxlength="250" rows="2"></textarea></label>`:""}
  <label>${t("Observații (opțional)","Notes (optional)")}<textarea name="observations" maxlength="500" rows="2"></textarea></label><p class="checkout-legal"><a href="${legalUrl("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="${legalUrl("returns")}" target="_blank" rel="noopener">${t("Retur","Returns")}</a> · <a href="${legalUrl("warranty")}" target="_blank" rel="noopener">${t("Garanție","Guarantee")}</a></p><p class="note">${t("Livrarea standard este gratuită. La retragerea voluntară suportați costul direct al returului. Excepția pentru produsele personalizate individual se comunică înainte de comandă.","Standard delivery is free. For voluntary withdrawal you bear the direct return shipping cost. Any exception for individually personalised goods is disclosed before ordering.")}</p>
  <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,

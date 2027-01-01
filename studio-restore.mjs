@@ -1,3 +1,4 @@
+import {ensureReviews} from "./reviews.mjs";
 /* Offline backup validation and restoration into a NEW SQLite database.
  * Never writes a production D1 database. Run with Node.js 24+.
  * usage: node studio-restore.mjs backup.json [new-database.sqlite]
@@ -9,7 +10,7 @@ import {ensureStudio} from "./studio.mjs";
 import {ensureRewards} from "./rewards.mjs";
 import {ensureWorkflow} from "./workflow.mjs";
 import {ensureWhatsApp} from "./whatsapp.mjs";
-const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination","whatsapp_templates","whatsapp_notifications","studio_deadlines","studio_wa_days","studio_service","studio_reservations","studio_capacity"];
+const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination","whatsapp_templates","whatsapp_notifications","studio_deadlines","studio_wa_days","studio_service","studio_reservations","studio_capacity","studio_reviews"];
 const [, , source, target]=process.argv;
 if(!source||target===":memory:"){console.error("Usage: node studio-restore.mjs backup.json [new-database.sqlite]");process.exit(1);}
 const backup=JSON.parse(readFileSync(source,"utf8"));
@@ -20,7 +21,7 @@ try{
  db=new DatabaseSync(target||":memory:");
  db.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
  const wrapper={prepare(sql){const stmt=db.prepare(sql);const b=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({success:true,meta:stmt.run(...args)})});return {...b(),bind:b};}};
- await ensureCommerce(wrapper);await ensureStudio(wrapper);await ensureRewards(wrapper);await ensureWhatsApp(wrapper);await ensureWorkflow(wrapper);
+ await ensureCommerce(wrapper);await ensureStudio(wrapper);await ensureRewards(wrapper);await ensureWhatsApp(wrapper);await ensureWorkflow(wrapper);await ensureReviews(wrapper);
  db.exec("BEGIN; DROP TRIGGER IF EXISTS reward_claim; DROP TRIGGER IF EXISTS shop_confirm_stock; DROP TRIGGER IF EXISTS studio_order_audit; DROP TRIGGER IF EXISTS studio_reservation_guard; DROP TRIGGER IF EXISTS studio_consume_material; DROP TRIGGER IF EXISTS studio_release_material;");
  for(const t of allowed){
   if(!(t in backup.tables))continue;

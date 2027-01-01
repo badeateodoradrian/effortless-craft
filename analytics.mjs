@@ -1,7 +1,7 @@
 import {modelIds,finishes,hardwareFinishes,constructionOptions,techOptions,personalisations} from "./public/configuration.mjs";
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex"}});
 const models=["home",...modelIds];
-const sources=["direct","google","bing","social","internal","other"];
+const sources=["direct","google","bing","social","internal","other","campaign"];
 const allEvents=["view","finish","hardware","construction","technology","custom","add","checkout","quote","complete","checkout_error","pickup_error"];
 export function validMetric(d){
  if(!d||!models.includes(d.model)||!allEvents.includes(d.event)||!["ro","en"].includes(d.lang))return false;
@@ -52,5 +52,6 @@ export async function metricsSummary(db,days){
  read("SELECT day,SUM(count) count FROM shield_metrics WHERE day>=date('now',?) AND event='view' GROUP BY day ORDER BY day"),
  read("SELECT lang,SUM(count) count FROM shield_metrics WHERE day>=date('now',?) AND event='view' GROUP BY lang")
  ]);
- return {models,options,sources,countries,daily,language,days};
+ const sales=await read("SELECT upper(json_extract(i.value,'$.model')) AS sku,SUM(CAST(json_extract(i.value,'$.quantity') AS INTEGER)) AS units,SUM(CAST(json_extract(i.value,'$.quantity') AS INTEGER)*CAST(json_extract(i.value,'$.price') AS REAL)) AS gross FROM orders o,json_each(o.details,'$.items') i WHERE o.kind='order' AND o.status NOT IN ('cancelled','returned') AND o.created_at>=date('now',?) GROUP BY sku");
+ return {models,options,sources,countries,daily,language,days,sales};
 }
