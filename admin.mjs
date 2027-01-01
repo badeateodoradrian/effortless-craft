@@ -127,11 +127,14 @@ export async function admin(req, env) {
     } catch { return json({ error: "setup" }, 503); }
     if (!fallback || !/^[0-9a-f]{32}$/.test(fallback.salt) || !/^[0-9a-f]{64}$/.test(fallback.verifier) || !/^[0-9a-f]{64}$/.test(fallback.session_key)) return json({ error: "setup" }, 503);
   }
-  const secret = configured ? env.ADMIN_KEY : fallback.session_key,
+  const baseSecret = configured ? env.ADMIN_KEY : fallback.session_key,
     method = req.method;
   if (method !== "GET" && req.headers.get("Origin") !== new URL(req.url).origin)
     return json({ error: "origin" }, 403);
   try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_session_epoch (id INTEGER PRIMARY KEY CHECK(id=1), epoch TEXT NOT NULL)").run();
+    const epoch=await env.DB.prepare("SELECT epoch FROM admin_session_epoch WHERE id=1").first();
+    const secret=epoch?await sign(baseSecret,"epoch:"+epoch.epoch):baseSecret;
     if (path === "/admin/api/login" && method === "POST") {
       const data = await body(req);
       if (!data || !validText(data.key, 512))
@@ -145,7 +148,7 @@ export async function admin(req, env) {
       if (!attempt || attempt.attempts > 12)
         return json({ error: "rate" }, 429);
       const validPassword = configured
-        ? equal(await sign(secret, "verify:" + data.key), await sign(secret, "verify:" + secret))
+        ? equal(await sign(baseSecret, "verify:" + data.key), await sign(baseSecret, "verify:" + baseSecret))
         : equal(await passwordHash(data.key, fallback.salt), fallback.verifier);
       if (!validPassword)
         return json({ error: "auth" }, 401);
@@ -163,6 +166,10 @@ export async function admin(req, env) {
       });
     }
     if (!(await authorised(req, secret))) return json({ error: "auth" }, 401);
+    if(path==="/admin/api/revoke-sessions"&&method==="POST"){
+      await env.DB.prepare("INSERT INTO admin_session_epoch VALUES(1,?) ON CONFLICT(id) DO UPDATE SET epoch=excluded.epoch").bind(toHex(crypto.getRandomValues(new Uint8Array(32)))).run();
+      return json({ok:true},200,{"Set-Cookie":cookie("",0)});
+    }
     if (path.startsWith("/admin/api/whatsapp/")) return await whatsappAdmin(req,env.DB,body);
     if (path.startsWith("/admin/api/studio/")) return await studioAdmin(req,env.DB,body,env);
     if (path === "/admin/api/logout" && method === "POST")

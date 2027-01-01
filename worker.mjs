@@ -58,6 +58,7 @@ function parse(body) {
       items:items.map(l=>({...l,model:l.model.toUpperCase(),price:modelPrices[modelIds.indexOf(l.model)]})),
     };
   }
+  if(body.observations!==undefined){if(!valid(body.observations,0,500))return;details.observations=body.observations.trim();}
   return [
     body.id,
     quote ? "quote" : "order",

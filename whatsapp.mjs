@@ -1,3 +1,5 @@
+import {ensureCommerce} from "./commerce.mjs";
+import {ensureWorkflow} from "./workflow.mjs";
 // Private admin-only notification preparation and audit log. No WhatsApp API calls.
 export const defaults=Object.freeze({
  confirmed:"Bună ziua, {nume}! Vă confirmăm primirea comenzii dumneavoastră #{comanda}. Comanda va fi gata în aproximativ {zile} zile. Vă mulțumim pentru încredere!",
@@ -98,7 +100,7 @@ export async function whatsappAdmin(req,db,body){
   if(d.type==="shipped"){
    // Existing order AWB remains the canonical AWB. Metadata is retained with the notification.
    await db.batch([insert,db.prepare("UPDATE orders SET awb=? WHERE id=?").bind(vals.awb,d.order)]);
-  }else await insert.run();
+  }else if(d.type==="confirmed"){await ensureWorkflow(db);await db.batch([insert,db.prepare("INSERT INTO studio_wa_days VALUES(?,?)").bind(d.id,d.days)]);}else await insert.run();
   return json({notification:await notification(db,d.id,d.order)});
  }
  if(action==="open"){
@@ -108,8 +110,12 @@ export async function whatsappAdmin(req,db,body){
  }
  if(action==="confirm"){
   if(d.confirm!==true)return invalid();
-  const r=await db.prepare("UPDATE whatsapp_notifications SET confirmed_at=COALESCE(confirmed_at,CURRENT_TIMESTAMP) WHERE id=? AND order_id=? AND opened_at IS NOT NULL").bind(d.id,d.order).run();
-  return r.meta.changes?json({notification:await notification(db,d.id,d.order)}):json({error:"not_opened"},409);
+  await ensureWorkflow(db);
+  const [r]=await db.batch([db.prepare("UPDATE whatsapp_notifications SET confirmed_at=COALESCE(confirmed_at,CURRENT_TIMESTAMP) WHERE id=? AND order_id=? AND opened_at IS NOT NULL").bind(d.id,d.order),db.prepare("INSERT INTO studio_deadlines(order_id,due) SELECT n.order_id,date(n.confirmed_at,'+'||w.days||' days') FROM whatsapp_notifications n JOIN studio_wa_days w ON w.notification_id=n.id WHERE n.id=? AND n.order_id=? AND n.confirmed_at IS NOT NULL AND n.type='confirmed' ON CONFLICT(order_id) DO NOTHING").bind(d.id,d.order)]);
+  if(!r.meta.changes)return json({error:"not_opened"},409);
+  let statusUpdated=false;
+  if(d.updateStatus===true){const n=await notification(db,d.id,d.order);const previous={confirmed:["new"],shipped:["confirmed","packing"],cancelled:["new","confirmed","packing"]}[n.type];if(previous){try{await ensureCommerce(db);const statement=await db.prepare("UPDATE orders SET status=? WHERE id=? AND status IN ("+previous.map(()=>"?").join(",")+")").bind(n.type,d.order,...previous).run();statusUpdated=statement.meta.changes===1;}catch{}}}
+  return json({notification:await notification(db,d.id,d.order),statusUpdated});
  }
  return missing();
 }

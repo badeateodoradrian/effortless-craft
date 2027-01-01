@@ -235,8 +235,9 @@ const technologyLabel = value=>value==="NFC"?"NFC Tag":value==="RFID"?"RFID Prot
 function configurationSummary(config){
   return [thicknessLabel(config.construction),config.finish,config.hardware,technologyLabel(config.technology),...(config.custom||[]).map(c=>c.option+(c.detail?" — "+c.detail:""))].filter(Boolean).join(" · ");
 }
-function optionGroup(key,title,values,selected,label=v=>v){
-  return `<fieldset class="config-group"><legend>${title}</legend><div class="config-options">${values.map(v=>`<label class="config-choice"><input type="radio" name="${key}" value="${v}" ${v===selected?"checked":""}><span>${key==="finish"||key==="hardware"?`<i class="swatch ${v.toLowerCase()}" aria-hidden="true"></i>`:""}${label(v)}</span></label>`).join("")}</div></fieldset>`;
+function optionGroup(key,title,values,selected,label=v=>v,model=null){
+ const thumbnail=v=>{if(model===null||!["finish","hardware"].includes(key))return "";const c={...configurations[model],[key]:v},g=galleryFor(model,c);return g?.exterior?`<img class="choice-photo" loading="lazy" decoding="async" src="${esc(g.exterior)}" alt="">`:"";};
+  return `<fieldset class="config-group"><legend>${title}</legend><div class="config-options">${values.map(v=>`<label class="config-choice"><input type="radio" name="${key}" value="${v}" ${v===selected?"checked":""}><span>${thumbnail(v)}${key==="finish"||key==="hardware"?`<i class="swatch ${v.toLowerCase()}" aria-hidden="true"></i>`:""}${label(v)}</span></label>`).join("")}</div></fieldset>`;
 }
 const personalLabel = option=>({
   COLOUR:t("Culoare","Colour"),PATTERN:t("Model decorativ","Pattern"),SIGNATURE:t("Semnătură","Signature"),
@@ -293,11 +294,11 @@ function product(i) {
    ${deliveryInfo(i,config)}
    <p class="product-intro">${esc(pageCopy(t("ro","en"),ids[i],shop.products.find(p=>p.sku===ids[i].toUpperCase())).description)}</p>
    <div class="configurator" data-model="${i}" aria-label="${t("Configurează portofelul","Configure your wallet")}">
-   ${standard?optionGroup("construction",t("Construcție","Construction"),constructionOptions(i),config.construction,thicknessLabel)+optionGroup("finish",t("Finisaj","Surface finish"),finishes,config.finish):""}
-   ${optionGroup("hardware",t("Finisaj capse","Hardware finish"),hardwareFinishes,config.hardware)}
+   ${standard?optionGroup("construction",t("Construcție","Construction"),constructionOptions(i),config.construction,thicknessLabel)+optionGroup("finish",t("Finisaj","Surface finish"),finishes,config.finish,v=>v,i):""}
+   ${optionGroup("hardware",t("Finisaj capse","Hardware finish"),hardwareFinishes,config.hardware,v=>v,i)}
    ${techOptions(i).length?optionGroup("technology",t("Tehnologie · o singură opțiune","Technology · choose one"),techOptions(i),config.technology,technologyLabel):""}
    ${i>=3?customFields(i,config):""}
-   <p class="config-hint"><button type="button" class="view-preview" data-action="preview-scroll">${t("Vezi previzualizarea","View preview")} ↑</button></p>
+   <p id="config-summary" class="config-summary" aria-live="polite">${esc(configurationSummary(config))}</p><p class="config-hint"><button type="button" class="view-preview" data-action="preview-scroll">${t("Vezi previzualizarea","View preview")} ↑</button></p>
    <p class="config-hint"><button type="button" class="view-preview" data-action="share-config" data-i="${i}">${t("Distribuie configurația","Share configuration")} ↗</button></p><p class="config-error" id="config-error" role="alert">${variantAllowed(i,config)?"":t("Această combinație este indisponibilă.","This combination is unavailable.")}</p>
    </div>
    ${standard?`<button class="cta" data-action="add" data-i="${i}">${t("Comandă","Order now")}${arrow}</button>${benefits()}`:`<button class="cta" data-action="quote" data-i="4">${money(null)}${arrow}</button>`}
@@ -327,6 +328,7 @@ if(!server)document.addEventListener("change",e=>{
   $("#config-error").textContent="";
   try{localStorage.setItem(configStore,JSON.stringify(configurations));}catch{}
   updatePreview(i,activeView);
+  const summary=$("#config-summary");if(summary)summary.textContent=configurationSummary(c);
   if(input.name!=="custom-option"||input.checked)metric(input.name==="custom-option"?"custom":input.name,ids[i],input.value);
   const delivery=document.querySelector(".configured-product [data-delivery-model]");if(delivery){delivery.dataset.deliveryVariant=[ids[i].toUpperCase(),c.construction,c.finish,c.hardware].join("-");refreshDeliveryText();}
   if(input.name==="finish")updatePerformance(i,c.finish);
@@ -498,7 +500,7 @@ function checkout(quote) {
      : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
  ${!quote&&shop.settings.gift?`<label class="gift-choice"><input type="checkbox" name="gift" value="yes">${t("Solicit ambalaj cadou (confirmat ulterior)","Request gift packaging (confirmed later)")}</label>`:""}
- <p class="checkout-legal"><a href="${legalUrl("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="${legalUrl("returns")}" target="_blank" rel="noopener">${t("Retur","Returns")}</a> · <a href="${legalUrl("warranty")}" target="_blank" rel="noopener">${t("Garanție","Guarantee")}</a></p><p class="note">${t("Livrarea standard este gratuită. La retragerea voluntară suportați costul direct al returului. Excepția pentru produsele personalizate individual se comunică înainte de comandă.","Standard delivery is free. For voluntary withdrawal you bear the direct return shipping cost. Any exception for individually personalised goods is disclosed before ordering.")}</p>
+ <label>${t("Observații (opțional)","Notes (optional)")}<textarea name="observations" maxlength="500" rows="2"></textarea></label><p class="checkout-legal"><a href="${legalUrl("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="${legalUrl("returns")}" target="_blank" rel="noopener">${t("Retur","Returns")}</a> · <a href="${legalUrl("warranty")}" target="_blank" rel="noopener">${t("Garanție","Guarantee")}</a></p><p class="note">${t("Livrarea standard este gratuită. La retragerea voluntară suportați costul direct al returului. Excepția pentru produsele personalizate individual se comunică înainte de comandă.","Standard delivery is free. For voluntary withdrawal you bear the direct return shipping cost. Any exception for individually personalised goods is disclosed before ordering.")}</p>
  <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
   );
@@ -526,7 +528,7 @@ function checkout(quote) {
     const error = form.querySelector("[role=alert]");
     if (
       !/^\+[1-9]\d{6,14}$/.test(data.phone.replace(/[ ()-]/g, "").replace(/^0(?=[67]\d{8}$)/, "+40")) ||
-      Object.values(data).some((v) => v.trim().length < 2)
+      ["customer","email","phone"].some(k => data[k].trim().length < 2)
     ) {
       error.textContent = t(
         "Verifică numărul de telefon și câmpurile completate.",
@@ -535,6 +537,7 @@ function checkout(quote) {
       return;
     }
     if (!quote && !selectedLocker) {
+      metric("pickup_error","home");
       error.textContent = t("Alege un punct de ridicare de pe hartă.", "Select a pickup point from the map.");
       return;
     }
@@ -570,6 +573,7 @@ function checkout(quote) {
       });
       const result = await res.json();
       if (!res.ok || result.id !== id) throw Error();
+      metric("complete",quote?"bespoke":"home");
       if (!quote) {
         bag=[];
         persist();
@@ -579,6 +583,7 @@ function checkout(quote) {
         "<p>" + t("Referință", "Reference") + " · " + id + "</p>",
       );
     } catch {
+      metric("checkout_error","home");
       error.textContent = t(
         "Nu am putut confirma înregistrarea. Verifică datele și reîncearcă.",
         "Unable to confirm receipt. Check the fields and retry.",

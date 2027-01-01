@@ -1,3 +1,4 @@
+import {ensureWorkflow,workflowAdmin,workflowOverview,workflowTables} from "./workflow.mjs";
 import {metricsSummary} from "./analytics.mjs";
 const models=["AIR","CORE","PRO","SIGNATURE","BESPOKE"];
 export const stages=["queued","design","printing","finishing","quality","ready"];
@@ -43,6 +44,7 @@ function profile(d){
 export async function studioAdmin(req,db,body,env){
  await ensureStudio(db);
  const u=new URL(req.url),a=u.pathname.split("/").pop();
+ if(a==="workflow")return workflowAdmin(req,db,body);
  if(req.method==="GET"){
   if(a==="analytics"){const days=[7,30,90,365].includes(+u.searchParams.get("days"))?+u.searchParams.get("days"):30;return json(await metricsSummary(db,days));}
   if(a==="image"){
@@ -70,11 +72,11 @@ export async function studioAdmin(req,db,body,env){
     first(db,`SELECT COUNT(*) count, SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) fresh, SUM(CASE WHEN status IN('confirmed','packing') THEN 1 ELSE 0 END) work, SUM(CASE WHEN status='shipped' THEN 1 ELSE 0 END) shipped, SUM(CASE WHEN status='returned' THEN 1 ELSE 0 END) returned, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') THEN total_ron ELSE 0 END),0) value, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='remitted' THEN total_ron ELSE 0 END),0) remitted, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='collected' THEN total_ron ELSE 0 END),0) collected, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND working_cost IS NOT NULL THEN total_ron-working_cost ELSE 0 END),0) margin, SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND working_cost IS NULL THEN 1 ELSE 0 END) missing_cost FROM (SELECT o.*,COALESCE(NULLIF((SELECT SUM(CAST(value AS REAL)) FROM json_each(j.config,'$.costs')),0),json_extract(o.details,'$.cost')) AS working_cost FROM orders o LEFT JOIN studio_jobs j ON o.id=j.id) WHERE created_at>=datetime('now',?)`,"-"+days+" days")
    ]);
    const sales=await first(db,"SELECT paused FROM studio_sales WHERE id=1");
-   return json({sales:{cloudflareEnabled:env?.ORDERS_ENABLED==="true",paused:!!sales?.paused},orders,jobs:jobs.map(decode),materials,recipes:recipes.map(decode),passports:passports.map(decode),profiles:profiles.map(decode),history,withdrawals,settings:JSON.parse(settings?.config||"{}"),videos,stats,page,days});
+   return json({workflow:await workflowOverview(db),sales:{cloudflareEnabled:env?.ORDERS_ENABLED==="true",paused:!!sales?.paused},orders,jobs:jobs.map(decode),materials,recipes:recipes.map(decode),passports:passports.map(decode),profiles:profiles.map(decode),history,withdrawals,settings:JSON.parse(settings?.config||"{}"),videos,stats,page,days});
   }
   if(a==="export"){
    const table=u.searchParams.get("table");
-   const allowed=["orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination","whatsapp_templates","whatsapp_notifications"];
+   const allowed=[...workflowTables,"orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination","whatsapp_templates","whatsapp_notifications"];
    if(!allowed.includes(table))return fail();
    const offset=Math.max(0,Math.min(1000000,parseInt(u.searchParams.get("offset")||"0",10)||0));
    const limit=["shop_photos","studio_job_images","reward_feedback"].includes(table)?1:20;
@@ -141,7 +143,8 @@ export async function studioPublic(req,db,readBody){
  if(type==="seller"&&req.method==="GET"){try{const r=await first(db,"SELECT config FROM studio_settings WHERE id=1");return json(JSON.parse(r?.config||"{}"));}catch{return json({});}}
  const key=u.searchParams.get("key");if(!token(key))return json({},404);
  if(req.method==="GET"){
-  if(type==="tracking"){const r=await first(db,"SELECT o.status,o.created_at,o.kind,o.awb,j.stage FROM studio_jobs j JOIN orders o ON o.id=j.id WHERE j.tracking=?",key);return json(r||{},r?200:404);}
+  if(type==="tracking")return json({},404);
+  if(type==="withdrawal"){const r=await first(db,"SELECT 1 AS available FROM studio_jobs j JOIN orders o ON o.id=j.id WHERE j.tracking=? AND o.kind='order'",key);return json(r||{},r?200:404);}
   if(type==="approval"){const r=await first(db,"SELECT j.config,j.decision,i.hash AS revision FROM studio_jobs j LEFT JOIN studio_job_images i ON i.job_id=j.id AND i.kind='design' WHERE j.approval=?",key);return json(r?{design:JSON.parse(r.config).design,decision:r.decision,revision:r.revision||""}:{},r?200:404);}
   if(type==="approval-photo"){const r=await first(db,"SELECT i.data FROM studio_jobs j JOIN studio_job_images i ON i.job_id=j.id AND i.kind='design' WHERE j.approval=?",key);return r?photoReply(r.data):json({},404);}
   if(type==="passport"){const r=await first(db,"SELECT serial,sku,issued FROM studio_passports WHERE public_code=?",key);return json(r||{},r?200:404);}

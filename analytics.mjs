@@ -2,11 +2,12 @@ import {modelIds,finishes,hardwareFinishes,constructionOptions,techOptions,perso
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex"}});
 const models=["home",...modelIds];
 const sources=["direct","google","bing","social","internal","other"];
-const allEvents=["view","finish","hardware","construction","technology","custom","add","checkout","quote"];
+const allEvents=["view","finish","hardware","construction","technology","custom","add","checkout","quote","complete","checkout_error","pickup_error"];
 export function validMetric(d){
  if(!d||!models.includes(d.model)||!allEvents.includes(d.event)||!["ro","en"].includes(d.lang))return false;
  const i=modelIds.indexOf(d.model);
  if(d.event==="view")return sources.includes(d.value);
+ if(["complete","checkout_error","pickup_error"].includes(d.event))return (d.model==="home"||d.event==="complete"&&d.model==="bespoke")&&d.value==="";
  if(d.event==="checkout")return d.model==="home"&&d.value==="";
  if(i<0)return false;
  return ({
@@ -44,7 +45,7 @@ export async function metricsSummary(db,days){
  const since="-"+(days-1)+" days";
  const read=async(sql)=>(await db.prepare(sql).bind(since).all()).results;
  const [models,options,sources,countries,daily,language]=await Promise.all([
- read("SELECT model,event,SUM(count) count FROM shield_metrics WHERE day>=date('now',?) AND event IN('view','add','checkout','quote') GROUP BY model,event"),
+ read("SELECT model,event,SUM(count) count FROM shield_metrics WHERE day>=date('now',?) AND event IN('view','add','checkout','quote','complete','checkout_error','pickup_error') GROUP BY model,event"),
  read("SELECT model,event,value,SUM(count) count FROM shield_metrics WHERE day>=date('now',?) AND event IN('finish','hardware','construction','technology','custom') GROUP BY model,event,value ORDER BY count DESC"),
  read("SELECT value,SUM(count) count FROM shield_metrics WHERE day>=date('now',?) AND event='view' GROUP BY value ORDER BY count DESC"),
  read("SELECT country,SUM(count) count FROM shield_metrics WHERE day>=date('now',?) AND event='view' GROUP BY country ORDER BY count DESC LIMIT 50"),

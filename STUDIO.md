@@ -27,3 +27,6 @@ Telefonul, numele și ID-ul integral al comenzii provin din D1. Numărul este va
 Istoricul separă mesajele pregătite, încercările de deschidere (prima și ultima, cu numărul de încercări) și confirmarea manuală a trimiterii. Deschiderea este solicitată în gestul de click și înregistrată concomitent prin cerere same-origin keepalive. Nu se confirmă deschiderea efectivă a aplicației, trimiterea, livrarea sau citirea. Nicio cerere WhatsApp nu este făcută de Worker. Nu se utilizează servicii sau abonamente suplimentare.
 
 Verificare locală: `node whatsapp-test.mjs`.
+
+## Planificare atelier
+Panoul ASTĂZI afișează comenzi active, termene și contacte. Calendarul avertizează în funcție de capacitatea exprimată în comenzi pe zi. Termenul din prima confirmare manuală WhatsApp se salvează automat; modificarea ulterioară se face explicit în fișă. Statusul poate fi actualizat opțional la confirmarea manuală. Rezervă materialele conform rețetei după confirmare; consumul și eliberarea sunt acțiuni explicite, consumul nu se aplică de două ori. Anularea eliberează rezervările neconsumate. Urmărirea publică a stadiului este dezactivată; linkurile vechi deschid doar formularul de retragere, dacă sunt valide. În setări, deconectarea tuturor dispozitivelor invalidează sesiunile. Nu sunt generate AWB-uri și comenzile reale rămân dezactivate.

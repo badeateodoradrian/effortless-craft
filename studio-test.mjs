@@ -23,7 +23,8 @@ const job={id,stage:"quality",lot:"L1",notes:"internal",design:"Preview 1",qc:tr
 await call(a+"job",200,job);
 let s=await (await call(a+"overview",200)).json();assert.equal(s.stats.margin,44);const j=s.jobs[0];
 assert.match(j.tracking,/^[a-f0-9]{64}$/);assert.notEqual(j.tracking,j.approval);
-const track=await (await call(p+"tracking?key="+j.tracking,200,undefined,false)).json();assert.equal(track.stage,"quality");assert.deepEqual(Object.keys(track).sort(),["awb","created_at","kind","stage","status"]);
+await call(p+"tracking?key="+j.tracking,404,undefined,false);
+assert.deepEqual(await (await call(p+"withdrawal?key="+j.tracking,200,undefined,false)).json(),{available:1});
 await call(p+"tracking?key="+j.approval,404,undefined,false);
 await call(p+"approval?key="+j.approval,403,{decision:"approved",design:"Preview 1"},false,"https://evil.example");
 await call(p+"approval?key="+j.approval,200,{decision:"approved",design:"Preview 1"},false);
