@@ -33,25 +33,34 @@ export function manualCurrent(data,key,now=new Date()){
  const matches=period==='day'?item.period===p.day:period==='month'?item.period===p.month:true;
  return matches?point(item.value,'Introdus manual din panoul furnizorului',item.at):null;
 }
+class ProviderError extends Error{constructor(code){super(code);this.code=code;}}
+const safeError=e=>e instanceof ProviderError?e.code:'invalid_response';
+const diagnostics=(names,settled)=>Object.fromEntries(names.map((name,i)=>[name,settled[i].status==='fulfilled'?'ok':safeError(settled[i].reason)]));
 async function requestJson(url,options={},fetcher=fetch){
- const res=await fetcher(url,{...options,signal:AbortSignal.timeout(6000),redirect:'error'});
- if(!res.ok)throw Error('HTTP '+res.status);
- return res.json();
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+ try{
+  let res;
+  try{res=await fetcher(url,{...options,signal:controller.signal,redirect:'manual'});}
+  catch{throw new ProviderError(controller.signal.aborted?'timeout':'network_error');}
+  if(!res.ok)throw new ProviderError('HTTP '+res.status);
+  try{return await res.json();}catch{throw new ProviderError('invalid_response');}
+ }finally{clearTimeout(timeout);}
 }
 export async function cloudflareMetrics(env,now,fetcher=fetch){
  const result={};const token=env.RESOURCE_CF_TOKEN,account=env.RESOURCE_CF_ACCOUNT;
  if(!token||!(/^[a-f0-9]{32}$/i.test(account||'')))return {points:result,status:'not_configured'};
  const {start,end}=periods(now),at=now.toISOString();
- const graph=async query=>{
-  const r=await requestJson('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables:{accountTag:account,start,end}})},fetcher);
-  if(r.errors?.length||!r.data?.viewer?.accounts?.[0])throw Error('analytics unavailable');
+ const graph=async (query,variables)=>{
+  const r=await requestJson('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables:{accountTag:account,...variables}})},fetcher);
+  if(r.errors?.length)throw new ProviderError('graphql_error');
+  if(!r.data?.viewer?.accounts?.[0])throw new ProviderError('account_not_available');
   return r.data.viewer.accounts[0];
  };
  const workerQuery='query($accountTag:string!,$start:Time!,$end:Time!){viewer{accounts(filter:{accountTag:$accountTag}){workersInvocationsAdaptive(limit:1,filter:{datetime_geq:$start,datetime_leq:$end}){sum{requests errors}}}}}';
- const d1Query='query($accountTag:string!,$start:Time!,$end:Time!){viewer{accounts(filter:{accountTag:$accountTag}){d1AnalyticsAdaptiveGroups(limit:1,filter:{datetime_geq:$start,datetime_leq:$end}){sum{rowsRead rowsWritten}}}}}';
+ const d1Query='query($accountTag:string!,$day:Date!){viewer{accounts(filter:{accountTag:$accountTag}){d1AnalyticsAdaptiveGroups(limit:1,filter:{date_geq:$day,date_leq:$day}){sum{rowsRead rowsWritten}}}}}';
  const tasks=[
-  (async()=>{const r=await graph(workerQuery);const rows=r.workersInvocationsAdaptive;if(!Array.isArray(rows))throw Error();const v=rows.length?rows[0].sum?.requests:0;if(finite(v))result.requests=point(v,'Cloudflare Analytics · cont',at);})(),
-  (async()=>{const r=await graph(d1Query);const rows=r.d1AnalyticsAdaptiveGroups;if(!Array.isArray(rows))throw Error();const v=rows.length?rows[0].sum:{rowsRead:0,rowsWritten:0};if(finite(v?.rowsRead))result.reads=point(v.rowsRead,'Cloudflare Analytics · cont',at);if(finite(v?.rowsWritten))result.writes=point(v.rowsWritten,'Cloudflare Analytics · cont',at);})(),
+  (async()=>{const r=await graph(workerQuery,{start,end});const rows=r.workersInvocationsAdaptive;if(!Array.isArray(rows))throw Error();const v=rows.length?rows[0].sum?.requests:0;if(!finite(v))throw new ProviderError('invalid_response');result.requests=point(v,'Cloudflare Analytics · cont',at);})(),
+  (async()=>{const r=await graph(d1Query,{day:periods(now).day});const rows=r.d1AnalyticsAdaptiveGroups;if(!Array.isArray(rows))throw Error();const v=rows.length?rows[0].sum:{rowsRead:0,rowsWritten:0};if(!finite(v?.rowsRead)||!finite(v?.rowsWritten))throw new ProviderError('invalid_response');result.reads=point(v.rowsRead,'Cloudflare Analytics · cont',at);result.writes=point(v.rowsWritten,'Cloudflare Analytics · cont',at);})(),
   (async()=>{const headers={Authorization:'Bearer '+token};let dbs=[],page=1;
    while(page<=5){const r=await requestJson('https://api.cloudflare.com/client/v4/accounts/'+account+'/d1/database?per_page=100&page='+page,{headers},fetcher);
     if(!r.success||!Array.isArray(r.result))throw Error();dbs.push(...r.result);
@@ -61,7 +70,7 @@ export async function cloudflareMetrics(env,now,fetcher=fetch){
    if(result.databases?.value===dbs.length&&dbs.every(d=>finite(d.file_size)))result.storage=point(dbs.reduce((s,d)=>s+d.file_size,0),'Cloudflare D1 API · cont',at);
   })()
  ];
- const settled=await Promise.allSettled(tasks);return {points:result,status:settled.every(x=>x.status==='fulfilled')?'connected':Object.keys(result).length?'partial':'unavailable'};
+ const settled=await Promise.allSettled(tasks);return {points:result,diagnostics:diagnostics(['Workers','D1 Analytics','D1 metadata'],settled),status:settled.every(x=>x.status==='fulfilled')?'connected':Object.keys(result).length?'partial':'unavailable'};
 }
 export async function githubMetrics(env,cfg,now,fetcher=fetch){
  const at=now.toISOString(),token=env.RESOURCE_GH_TOKEN,result={repo:point(cfg.repoKb*1024,'GitHub · instantaneu verificat',cfg.snapshot)};
@@ -77,7 +86,7 @@ export async function githubMetrics(env,cfg,now,fetcher=fetch){
  ];
  const settled=await Promise.allSettled(tasks);
  // Repository token is intentionally not used for billing-administration APIs.
- return {points:result,status:settled.every(x=>x.status==='fulfilled')?'connected':Object.keys(result).length>1||result.repo.source.includes('REST')?'partial':'unavailable'};
+ return {points:result,diagnostics:diagnostics(['Repository','Actions cache','Actions artifacts','Actions runs'],settled),status:settled.every(x=>x.status==='fulfilled')?'connected':Object.keys(result).length>1||result.repo.source.includes('REST')?'partial':'unavailable'};
 }
 const responseCache=new Map();
 async function sources(env,cfg,now){
@@ -99,9 +108,9 @@ export async function resourceApi(request,env,db,kind,readBody){
  const manual=await getManual(db),[cf,gh]=await sources(env,cfg,now),points={...cf.points,...gh.points};
  try{const r=await db.prepare('SELECT 1 AS resource_probe').all();if(finite(r.meta?.size_after))points.db=point(r.meta.size_after,'Cloudflare D1 · dimensiune bază curentă',now.toISOString());}catch{}
  for(const key of Object.keys(manualKeys)){const m=manualCurrent(manual,key,now);if(!points[key]&&m)points[key]=m;}
- return json({name:cfg.name,worker:cfg.worker,repo:cfg.repo,publicRepo:cfg.publicRepo,theme:cfg.theme,limits,points,manual,periods:periods(now),status:{cf:cf.status,gh:gh.status},configured:{cf:Boolean(env.RESOURCE_CF_TOKEN&&env.RESOURCE_CF_ACCOUNT),gh:Boolean(env.RESOURCE_GH_TOKEN)}});
+ return json({name:cfg.name,worker:cfg.worker,repo:cfg.repo,publicRepo:cfg.publicRepo,theme:cfg.theme,limits,points,manual,periods:periods(now),status:{cf:cf.status,gh:gh.status},diagnostics:{cf:cf.diagnostics||{},gh:gh.diagnostics||{}},configured:{cf:Boolean(env.RESOURCE_CF_TOKEN&&env.RESOURCE_CF_ACCOUNT),gh:Boolean(env.RESOURCE_GH_TOKEN)}});
 }
 export function resourcePage(kind){
  const cfg=config[kind];
- return '<!doctype html><html lang="ro" data-theme="'+cfg.theme+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Resurse și limite | '+cfg.name+'</title><link rel="stylesheet" href="/resource-monitor.css?v=1"><script src="/resource-monitor.js?v=1" defer></script></head><body><header><a href="/admin/">← Administrare</a><strong>'+cfg.name+'</strong><button id="refresh" type="button">Actualizează</button></header><main><h1>Resurse și limite</h1><p id="subtitle">Cloudflare · GitHub</p><div id="resource-app" aria-live="polite"><p>Se verifică resursele…</p></div></main></body></html>';
+ return '<!doctype html><html lang="ro" data-theme="'+cfg.theme+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Resurse și limite | '+cfg.name+'</title><link rel="stylesheet" href="/resource-monitor.css?v=1"><script src="/resource-monitor.js?v=2" defer></script></head><body><header><a href="/admin/">← Administrare</a><strong>'+cfg.name+'</strong><button id="refresh" type="button">Actualizează</button></header><main><h1>Resurse și limite</h1><p id="subtitle">Cloudflare · GitHub</p><div id="resource-app" aria-live="polite"><p>Se verifică resursele…</p></div></main></body></html>';
 }

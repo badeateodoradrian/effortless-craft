@@ -6,6 +6,7 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/", "/index.html", "/ro", "/en", "/api/*", "/admin", "/admin/*", "/ro/*", "/en/*", "/robots.txt", "/sitemap.xml"]
 [vars]
+RESOURCE_CF_ACCOUNT = "8a77fe4290bb0d1fa6df7dcd6508c6ca"
 ORDERS_ENABLED = "false"
 PACKETA_WIDGET_KEY = "2900e39a79438123"
 
