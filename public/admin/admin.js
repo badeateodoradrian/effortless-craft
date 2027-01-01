@@ -169,9 +169,9 @@ function shopEditor(section){
  <!--admin-section--><h2>Fotografii</h2><article><form data-shop="photo"><label>Model${selectValues(skuList,"sku")}</label><label>Finisaj${selectValues(finishList,"finish")}</label><label>Capse${selectValues(hardwareList,"hardware")}</label><label>Imagine${selectValues(["artistic","exterior","interior","profile","detail","packaging"],"view")}</label><label>Fotografie<input type="file" name="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">Încarcă</button><p role="status"></p></form><div class="grid">${shop.photos.map(k=>`<div><img class="admin-photo" src="/api/photo?key=${esc(k)}" alt="${esc(k)}" loading="lazy"><p>${esc(k)}</p><button data-remove-photo="${esc(k)}">Elimină</button></div>`).join("")}</div></article>
  <!--admin-section--><h2>Contact și cadouri</h2><article><form data-shop="settings"><label>WhatsApp (format +40…)<input name="whatsapp" value="${esc(shop.settings.whatsapp)}" maxlength="16"></label><label>Permite solicitarea de ambalaj cadou<input type="checkbox" name="gift" ${shop.settings.gift?"checked":""}></label><button class="primary">Salvează</button><p role="status"></p></form></article>
  <!--admin-section--><h2>Coduri de reducere</h2><article><form data-shop="discount"><label>Cod<input name="code" maxlength="24" required></label><label>Reducere (%)<input type="number" name="percent" min="1" max="90" required></label><label>Activ<input type="checkbox" name="active" checked></label><button class="primary">Salvează</button><p role="status"></p></form>${shop.discounts.map(d=>`<p>${esc(d.code)} · ${d.percent}% · ${d.active?"Activ":"Inactiv"}</p>`).join("")}</article>
- <!--admin-section--><h2>Certificate de autenticitate</h2><article><form data-shop="certificate"><label>Model${selectValues(["SIGNATURE","BESPOKE"],"sku")}</label><label>Număr de serie unic<input name="serial" maxlength="60" required></label><button class="primary">Emite certificat</button><p role="status"></p></form>${shop.certificates.map(c=>`<div class="certificate-row"><b>SHIELD ${esc(c.sku)} · ${esc(c.serial)}</b><p>Cod de verificare: ${esc(c.code)}</p><button data-print-cert="${esc(c.code)}">Tipărește / PDF</button></div>`).join("")}</article>`;
- const [catalog,variants,photos,settings,discounts,certificates]=markup.split("<!--admin-section-->");
- return ({products:catalog+variants,media:photos,settings,rewards:discounts,passports:certificates})[section]||"";
+`;
+ const [catalog,variants,photos,settings,discounts]=markup.split("<!--admin-section-->");
+ return ({products:catalog+variants,media:photos,settings,rewards:discounts})[section]||"";
 }
 async function resizePhoto(file){
  if(!file?.size||file.size>20*1024*1024)throw Error("invalid");
@@ -188,7 +188,7 @@ function customers() {
   return `<h2>Clienți</h2><div class="list">${data.customers.length ? data.customers.map((c) => `<article><h3>${esc(c.customer)}</h3><p>${esc(c.email)} · ${esc(c.phone)}</p><span class="label">${esc(c.requests)} solicitări</span><button data-client-orders="${esc(c.email)}">Vezi comenzile</button></article>`).join("") : "<article>Nu există clienți înregistrați.</article>"}</div>`;
 }
 function shipping() {
-  return `<h2>Expedieri Packeta</h2><article><span class="label">Expediere manuală</span><h3>Pregătește coletul</h3><p>Copiază datele comenzii, ID-ul punctului, transportatorul și rambursul. Creează expedierea manual în contul Packeta, apoi salvează AWB-ul în comandă.</p><a href="https://client.packeta.com/" target="_blank" rel="noopener noreferrer">Deschide contul Packeta</a><p>Nu se generează AWB automat și nu se transmite nicio cerere de expediere.</p></article>`;
+  return `<h2>Expedieri Packeta</h2><article><span class="label">Expediere manuală</span><h3>Pregătește coletul</h3><p>Copiază datele comenzii, ID-ul punctului, transportatorul și rambursul. Creează expedierea manual în contul Packeta, apoi salvează AWB-ul în comandă.</p><a href="https://client.packeta.com/" target="_blank" rel="noopener noreferrer">Deschide contul Packeta</a><p>Nu se generează AWB automat și nu se transmite nicio cerere de expediere.</p><button data-tab="cash">Contabilitate, export și import Packeta</button></article>`;
 }
 async function loadRewards(){
  const panel=root.querySelector("#reward-panel");if(!panel)return;
@@ -200,15 +200,15 @@ async function loadRewards(){
  }catch(e){panel.textContent=message(e);}
 }
 const navGroups=[
- ["Activitate", [["dashboard","Panou general"],["analytics","Analytics"],["orders","Comenzi & atelier"],["customers","Clienți"],["shipping","Expedieri"],["cash","Rambursuri"],["withdrawals","Retururi"],["service","Garanții & reparații"]]],
+ ["Activitate", [["dashboard","Panou general"],["analytics","Analytics"],["orders","Comenzi & atelier"],["customers","Clienți"],["shipping","Expedieri"],["cash","Contabilitate Packeta"],["withdrawals","Retururi"],["service","Garanții & reparații"]]],
  ["Magazin", [["products","Produse & stocuri"],["media","Fotografii & video"],["rewards","Recompense & reduceri"],["reviews","Recenzii verificate"]]],
- ["Atelier", [["materials","Materiale & rețete"],["passports","Pașapoarte & certificate"],["profiles","NFC digital"]]],
+ ["Atelier", [["materials","Materiale & rețete"]]],
  ["Sistem", [["settings","Setări & backup"],["audit","Istoric"]]]
 ];
-const studioTabs={service:"service",reviews:"reviews",dashboard:"dashboard",analytics:"analytics",orders:"atelier",materials:"materials",passports:"passports",profiles:"profiles",media:"video",withdrawals:"withdrawals",settings:"settings",audit:"audit"};
+const studioTabs={cash:"packeta",service:"service",reviews:"reviews",dashboard:"dashboard",analytics:"analytics",orders:"atelier",materials:"materials",media:"video",withdrawals:"withdrawals",settings:"settings",audit:"audit"};
 function render() {
   const s=data.stats,studio=studioTabs[tab];
-  const classic=tab==="products"?products()+shopEditor("products"):tab==="media"?shopEditor("media"):tab==="passports"?shopEditor("passports"):tab==="settings"?shopEditor("settings")+window.ShieldWhatsApp.settings()+'<article><h2>Securitate</h2><button id="revoke-all">Deconectează toate dispozitivele</button></article>':tab==="rewards"?shopEditor("rewards")+`<h2>Recompense SHIELD</h2><div id="reward-panel">Se încarcă…</div>`:tab==="customers"?customers():tab==="cash"?`<h2>Rambursuri</h2><div class="grid"><article><p>Încasat de curier, nevirat</p><h2>${money(s.collected)}</h2></article><article><p>Virat în cont</p><h2>${money(s.remitted)}</h2></article></div><p>Actualizează starea rambursului în fișa comenzii.</p>`:tab==="shipping"?shipping():"";
+  const classic=tab==="products"?products()+shopEditor("products"):tab==="media"?shopEditor("media"):tab==="settings"?shopEditor("settings")+window.ShieldWhatsApp.settings()+'<article><h2>Securitate</h2><button id="revoke-all">Deconectează toate dispozitivele</button></article>':tab==="rewards"?shopEditor("rewards")+`<h2>Recompense SHIELD</h2><div id="reward-panel">Se încarcă…</div>`:tab==="customers"?customers():tab==="shipping"?shipping():"";
   root.innerHTML=`<header class="unified-header"><div class="unified-brand"><img class="admin-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary."><h1>EFFORTLESS CRAFT STUDIO</h1></div><div class="actions"><a href="/">Magazin</a><button id="refresh">Actualizează</button><button id="export">Export CSV</button><button id="notify">Notificări</button><button id="logout">Ieșire</button></div></header><div class="notice">${data.live?"Comenzi active":"Preluare comenzi indisponibilă"} · Packeta manual</div><div class="unified-layout"><nav class="unified-nav" aria-label="Administrare"><label class="mobile-section">Secțiune<select id="mobile-section">${navGroups.map(([group,items])=>`<optgroup label="${group}">${items.map(([key,label])=>`<option value="${key}" ${tab===key?"selected":""}>${label}</option>`).join("")}</optgroup>`).join("")}</select></label>${navGroups.map(([group,items])=>`<div class="nav-group"><h2>${group}</h2>${items.map(([key,label])=>`<button data-tab="${key}" aria-current="${tab===key}">${label}</button>`).join("")}</div>`).join("")}</nav><section id="panel" class="unified-panel">${tab==="customers"?`<div class="actions"><button id="prev-page" ${currentPage===0?"disabled":""}>Anterior</button><span>Pagina ${currentPage+1}</span><button id="next-page" ${data.customers.length<200?"disabled":""}>Următor</button></div>`:""}${classic}${studio?'<div id="studio-panel"></div>':""}</section></div>`;
   root.querySelectorAll("[data-client-orders]").forEach(b=>b.onclick=()=>{tab="orders";render();setTimeout(()=>{const f=root.querySelector("#studio-search");if(f){f.elements.q.value=b.dataset.clientOrders;f.requestSubmit();}else window.ShieldStudio.search(b.dataset.clientOrders);},0);});
   if(studio)window.ShieldStudio.mount(root.querySelector("#studio-panel"),studio,{orderControls,bindOrders,onAuth:()=>login("Autentifică-te din nou.")});
@@ -228,14 +228,13 @@ function render() {
     if(action==="settings")payload={whatsapp:d.whatsapp.trim(),gift:!!d.gift};
     if(action==="discount")payload={code:d.code.trim().toUpperCase(),percent:Number(d.percent),active:!!d.active};
     if(action==="photo")payload={key:[d.sku,d.finish,d.hardware,d.view].join("-"),data:await resizePhoto(d.file)};
-    if(action==="certificate")payload={sku:d.sku,serial:d.serial.trim()};
     const result=await api("shop/"+action,payload);if(!result.ok)throw Error("invalid");status.textContent="Salvat.";if(f.isConnected)await load();
    }catch(e){status.textContent=message(e);}finally{button.disabled=false;}
   });
   const vf=root.querySelector('form[data-shop="variant"]');
   if(vf){const sync=()=>{const d=Object.fromEntries(new FormData(vf));const fixed=["PRO","SIGNATURE"].includes(d.sku);const select=vf.querySelector('[name=construction]');select.options[0].disabled=fixed;if(fixed)select.value="RIGID";const key=[d.sku,select.value,d.finish,d.hardware].join("-");const existing=data.shop.variants.find(v=>v.key===key);vf.querySelector('[name=stock]').value=existing?.stock??0;vf.querySelector('[name=hidden]').checked=!!existing?.hidden;vf.querySelector('[name=mode]').value=existing?.mode||"in_stock";};vf.querySelectorAll("select:not([name=mode])").forEach(s=>s.onchange=sync);sync();}
   root.querySelectorAll("[data-remove-photo]").forEach(b=>b.onclick=async()=>{if(!confirm("Elimini fotografia încărcată?"))return;await api("shop/photo",{key:b.dataset.removePhoto,data:null});await load();});
-  root.querySelectorAll("[data-print-cert]").forEach(b=>b.onclick=()=>{const c=data.shop.certificates.find(c=>c.code===b.dataset.printCert);const area=document.createElement("section");area.className="print-certificate";area.innerHTML=`<h1>EFFORTLESS CRAFT</h1><p>Crafted beyond ordinary.</p><h2>Certificat de autenticitate</h2><p>SHIELD ${esc(c.sku)}</p><p>Serie: ${esc(c.serial)}</p><p>Cod: ${esc(c.code)}</p><p>${esc(location.origin)}/#/ro/authenticity</p><p>${esc(c.issued)}</p>`;document.body.append(area);window.print();area.remove();});
+
 
   root.querySelector("#logout").onclick = async () => {
     try {

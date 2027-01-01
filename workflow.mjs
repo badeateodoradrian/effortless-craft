@@ -1,3 +1,4 @@
+import {syncDocuments} from "./documents.mjs";
 // Private production planning and service records.
 const run=(db,s,...a)=>db.prepare(s).bind(...a).run();
 const first=(db,s,...a)=>db.prepare(s).bind(...a).first();
@@ -54,5 +55,6 @@ export async function workflowAdmin(req,db,body){
  }else if(a==="consume"||a==="release"){
   try{await run(db,"UPDATE studio_reservations SET status=? WHERE order_id=? AND status='reserved'",a==="consume"?"consumed":"released",d.order);}catch{return json({error:"stock"},409);}
  }else return bad();
+ if(a==="deadline")try{await syncDocuments(db,d.order);}catch{}
  return json({ok:true});
 }

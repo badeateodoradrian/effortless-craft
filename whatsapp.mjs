@@ -1,3 +1,4 @@
+import {syncDocuments} from "./documents.mjs";
 import {ensureCommerce} from "./commerce.mjs";
 import {ensureWorkflow} from "./workflow.mjs";
 // Private admin-only notification preparation and audit log. No WhatsApp API calls.
@@ -101,6 +102,7 @@ export async function whatsappAdmin(req,db,body){
    // Existing order AWB remains the canonical AWB. Metadata is retained with the notification.
    await db.batch([insert,db.prepare("UPDATE orders SET awb=? WHERE id=?").bind(vals.awb,d.order)]);
   }else if(d.type==="confirmed"){await ensureWorkflow(db);await db.batch([insert,db.prepare("INSERT INTO studio_wa_days VALUES(?,?)").bind(d.id,d.days)]);}else await insert.run();
+  if(d.type==="shipped")try{await syncDocuments(db,d.order);}catch{}
   return json({notification:await notification(db,d.id,d.order)});
  }
  if(action==="open"){
@@ -115,6 +117,7 @@ export async function whatsappAdmin(req,db,body){
   if(!r.meta.changes)return json({error:"not_opened"},409);
   let statusUpdated=false;
   if(d.updateStatus===true){const n=await notification(db,d.id,d.order);const previous={confirmed:["new"],shipped:["confirmed","packing"],cancelled:["new","confirmed","packing"]}[n.type];if(previous){try{await ensureCommerce(db);const statement=await db.prepare("UPDATE orders SET status=? WHERE id=? AND status IN ("+previous.map(()=>"?").join(",")+")").bind(n.type,d.order,...previous).run();statusUpdated=statement.meta.changes===1;}catch{}}}
+  try{await syncDocuments(db,d.order);}catch{}
   return json({notification:await notification(db,d.id,d.order),statusUpdated});
  }
  return missing();

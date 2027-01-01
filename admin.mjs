@@ -1,3 +1,4 @@
+import {syncDocuments} from "./documents.mjs";
 import {verifyTotp} from "./totp.mjs";
 import {whatsappAdmin} from "./whatsapp.mjs";
 import {studioAdmin,audit,ensureStudio,salesLive} from "./studio.mjs";
@@ -206,7 +207,7 @@ export async function admin(req, env) {
         shipping: "manual",
       });
     }
-    if(path.startsWith("/admin/api/shop/")&&method==="POST"){const action=path.split("/").pop();const d=await body(req,action==="photo"?720000:10000);const ok=await saveCommerce(env.DB,action,d);if(ok)try{await audit(env.DB,"catalog:"+action,String(d.sku||d.key||d.code||"").slice(0,100));}catch{}return json({ok},ok?200:400);}
+    if(path.startsWith("/admin/api/shop/")&&method==="POST"){const action=path.split("/").pop();if(action==="certificate")return json({},404);const d=await body(req,action==="photo"?720000:10000);const ok=await saveCommerce(env.DB,action,d);if(ok)try{await audit(env.DB,"catalog:"+action,String(d.sku||d.key||d.code||"").slice(0,100));}catch{}return json({ok},ok?200:400);}
     if (path === "/admin/api/order" && method === "POST") {
       const d = await body(req);
       if (
@@ -225,6 +226,7 @@ export async function admin(req, env) {
       )
         .bind(d.status, d.cod_status, d.awb.trim(), d.notes, d.id)
         .run();}catch(e){if(String(e).includes("variant_stock"))return json({error:"stock"},409);throw e;}
+      if(r.meta.changes===1)try{await syncDocuments(env.DB,d.id);}catch{}
       return json(
         { ok: r.meta.changes === 1 },
         r.meta.changes === 1 ? 200 : 404,

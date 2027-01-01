@@ -42,7 +42,7 @@ export async function commerce(db,privateView=false,readOnly=false){
  const products=skus.map((sku,i)=>{const a=JSON.parse(p.results.find(x=>x.sku===sku)?.config||"{}");return {sku,price:a.price??modelPrices[i],hidden:!!a.hidden,specs:a.specs||{},performance:normalizePerformance(a.performance)||defaultPerformance(sku),...(privateView?{cost:a.cost??null}:{} )}});
  const settings=JSON.parse(s?.cfg||"{}");
  const result={products,variants:v.results.map(x=>({...x,hidden:!!x.hidden})),photos:ph.results.map(x=>x.key),settings};
- if(privateView){result.discounts=(await db.prepare("SELECT code,percent,active FROM shop_discounts ORDER BY code").all()).results;result.certificates=(await db.prepare("SELECT * FROM shop_certificates ORDER BY issued DESC LIMIT 200").all()).results;}
+ if(privateView){result.discounts=(await db.prepare("SELECT code,percent,active FROM shop_discounts ORDER BY code").all()).results;}
  return result;
 }
 export async function saveCommerce(db,action,d){
@@ -74,9 +74,6 @@ export async function saveCommerce(db,action,d){
  try{const b=atob(d.data);if(b.slice(0,4)!=="RIFF"||b.slice(8,12)!=="WEBP"||b.length>525000)return false;}catch{return false;}
  sql="INSERT INTO shop_photos VALUES(?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data";args=[d.key,d.data];
  }
- }else if(action==="certificate"){
- if(!["SIGNATURE","BESPOKE"].includes(d.sku)||!str(d.serial,60)||! /^[A-Za-z0-9-]{2,60}$/.test(d.serial))return false;
- sql="INSERT INTO shop_certificates(code,sku,serial) VALUES(?,?,?)";args=[crypto.randomUUID(),d.sku,d.serial];
  }else return false;
  await db.prepare(sql).bind(...args).run();return true;
 }
@@ -86,10 +83,7 @@ export async function publicPhoto(db,key){
  if(!r)return new Response(null,{status:404});
  return new Response(Uint8Array.from(atob(r.data),x=>x.charCodeAt(0)),{headers:{"Content-Type":"image/webp","X-Content-Type-Options":"nosniff","Cache-Control":"no-cache"}});
 }
-export async function certificate(db,code){
- if(!/^[a-f0-9-]{36}$/.test(code||""))return null;
- await ensureCommerce(db);return await db.prepare("SELECT sku,serial,issued FROM shop_certificates WHERE code=?").bind(code).first()||null;
-}
+export async function certificate(){return null;} // retired, legacy rows stay in backups
 export async function discount(db,code){
  if(typeof code!=="string"||! /^[A-Z0-9_-]{3,24}$/.test(code))return null;
  await ensureCommerce(db);return await db.prepare("SELECT percent FROM shop_discounts WHERE code=? AND active=1").bind(code).first()||null;

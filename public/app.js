@@ -156,7 +156,7 @@ function technologySection() {
   const visuals = [
     ["rfid", "Protecție RFID", "RFID protection", "Integrated shielding against unwanted contactless card scans. Discreet protection."],
     ["overprinting", "OVERPRINTING", "OVERPRINTING", "Technology embedded in the wallet during manufacture. RFID or NFC, your choice."],
-    ["nfc", "NFC TAG", "NFC TAG", "Turn your wallet into a digital business card. Share contact details, a website or social media with an NFC-enabled phone."]
+    ["nfc", "NFC TAG", "NFC TAG", "Write your own compatible contact or website link to the NFC tag, using an NFC writer. No hosted profile is included."]
   ];
   return `<section id="technology" aria-labelledby="technology-title"><h2 id="technology-title">${t("Tehnologie","Technology")}</h2>
   <div class="technology-grid">${visuals.map(([file,ro,eng,description])=>`<figure class="technology-card"><img src="/presentation/${file}.webp" width="1122" height="1402" loading="lazy" decoding="async" alt="${esc(t(ro,eng))}"><figcaption>${aiCaption()}${en?`<p class="technology-translation" lang="en">${esc(description)} <span>PRO · SIGNATURE · BESPOKE</span></p>`:""}</figcaption></figure>`).join("")}</div></section>`;

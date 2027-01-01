@@ -1,8 +1,9 @@
+import {syncDocuments} from "./documents.mjs";
 import {reviewsPublic} from "./reviews.mjs";
 import {collectMetric} from "./analytics.mjs";
 import {searchPage} from "./seo.mjs";
 import {submitReward,rewardDiscount} from "./rewards.mjs";
-import {commerce,publicPhoto,certificate,discount,variantKey} from "./commerce.mjs";
+import {commerce,publicPhoto,discount,variantKey} from "./commerce.mjs";
 import {inventory} from "./inventory.mjs";
 import {studioPublic,salesLive} from "./studio.mjs";
 import { admin,body } from "./admin.mjs";
@@ -88,7 +89,7 @@ export default {
     if (url.pathname === "/api/status") return reply({ live });
     if(url.pathname==="/api/shop"&&request.method==="GET"){try{const shop=await commerce(env.DB);return reply({...shop,variants:shop.variants.map(({key,stock,hidden,mode})=>({key,available:stock>0||mode!=="in_stock",hidden,mode}))});}catch{return reply({error:"unavailable"},503);}}
     if(url.pathname==="/api/photo"&&request.method==="GET")return publicPhoto(env.DB,url.searchParams.get("key"));
-    if(url.pathname==="/api/certificate"&&request.method==="GET"){const result=await certificate(env.DB,url.searchParams.get("code"));return reply(result||{},result?200:404);}
+    if(url.pathname==="/api/certificate")return reply({},404);
     if(url.pathname==="/api/discount"&&request.method==="GET"){const code=url.searchParams.get("code");const result=code?.startsWith("SR-")?await rewardDiscount(env.DB,code):await discount(env.DB,code);return reply(result||{},result?200:404);}
     if (url.pathname === "/api/catalog") {
       if(request.method!=="GET")return reply({},405);
@@ -188,6 +189,7 @@ export default {
           .first();
         if (!match) return reply({}, 409);
       }
+      try{await syncDocuments(env.DB,values[0]);}catch{}
       return reply({ id: values[0], total: values[7] }, 201);
     } catch(e) {
       if(String(e).includes("reward_invalid"))return reply({error:"invalid_discount"},409);

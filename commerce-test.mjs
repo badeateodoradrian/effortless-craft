@@ -14,8 +14,8 @@ assert(await saveCommerce(db,"variant",{key:"CORE-FLEX-ORIGINAL-STEEL",stock:3,h
 assert.equal(await saveCommerce(db,"variant",{key:"PRO-FLEX-ORIGINAL-STEEL",stock:4,hidden:false}),false);
 assert(await saveCommerce(db,"discount",{code:"TEST10",percent:10,active:true}));
 assert.equal((await discount(db,"TEST10")).percent,10);
-assert(await saveCommerce(db,"certificate",{sku:"SIGNATURE",serial:"SIG-0001"}));
-const cert=(await commerce(db,true)).certificates[0];assert.equal((await certificate(db,cert.code)).serial,"SIG-0001");
+assert.equal(await saveCommerce(db,"certificate",{sku:"SIGNATURE",serial:"SIG-0001"}),false);
+assert.equal(await certificate(db,crypto.randomUUID()),null);
 assert(await saveCommerce(db,"photo",{key:"CORE-ORIGINAL-STEEL-exterior",data:readFileSync("public/variants/original/steel.webp").toString("base64")}));
 assert.equal((await publicPhoto(db,"CORE-ORIGINAL-STEEL-exterior")).headers.get("Content-Type"),"image/webp");
 const id=crypto.randomUUID(),detail=JSON.stringify({items:[{model:"CORE",construction:"FLEX",finish:"ORIGINAL",hardware:"STEEL",quantity:2}]});
