@@ -200,12 +200,12 @@ async function loadRewards(){
  }catch(e){panel.textContent=message(e);}
 }
 const navGroups=[
- ["Activitate", [["dashboard","Panou general"],["analytics","Analytics"],["orders","Comenzi & atelier"],["customers","Clienți"],["shipping","Expedieri"],["cash","Contabilitate Packeta"],["withdrawals","Retururi"],["service","Garanții & reparații"]]],
+ ["Activitate", [["dashboard","Panou general"],["analytics","Analytics"],["orders","Comenzi & atelier"],["customers","Clienți"],["shipping","Expedieri"],["cash","Contabilitate Packeta"],["documents","Documente & certificate"],["withdrawals","Retururi"],["service","Garanții & reparații"]]],
  ["Magazin", [["products","Produse & stocuri"],["media","Fotografii & video"],["rewards","Recompense & reduceri"],["reviews","Recenzii verificate"]]],
  ["Atelier", [["materials","Materiale & rețete"]]],
  ["Sistem", [["settings","Setări & backup"],["audit","Istoric"]]]
 ];
-const studioTabs={cash:"packeta",service:"service",reviews:"reviews",dashboard:"dashboard",analytics:"analytics",orders:"atelier",materials:"materials",media:"video",withdrawals:"withdrawals",settings:"settings",audit:"audit"};
+const studioTabs={documents:"documents",cash:"packeta",service:"service",reviews:"reviews",dashboard:"dashboard",analytics:"analytics",orders:"atelier",materials:"materials",media:"video",withdrawals:"withdrawals",settings:"settings",audit:"audit"};
 function render() {
   const s=data.stats,studio=studioTabs[tab];
   const classic=tab==="products"?products()+shopEditor("products"):tab==="media"?shopEditor("media"):tab==="settings"?shopEditor("settings")+window.ShieldWhatsApp.settings()+'<article><h2>Securitate</h2><button id="revoke-all">Deconectează toate dispozitivele</button></article>':tab==="rewards"?shopEditor("rewards")+`<h2>Recompense SHIELD</h2><div id="reward-panel">Se încarcă…</div>`:tab==="customers"?customers():tab==="shipping"?shipping():"";
