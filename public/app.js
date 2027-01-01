@@ -1,5 +1,6 @@
+import {setupMetrics} from "./metrics.mjs";
 import {performanceMetrics,performanceFinishes,defaultPerformance,normalizePerformance} from "./performance.mjs";
-import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes} from "./configuration.mjs";
+import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes,normalizeCustom} from "./configuration.mjs";
 import {variantPhotos,finishGallery} from "./variants/photos.mjs";
 import {pageCopy,storePath} from "./search-copy.mjs";
 
@@ -7,7 +8,7 @@ import {pageCopy,storePath} from "./search-copy.mjs";
 export function storefront(initial=null){
 const server=initial!==null;
 const direct=server?null:location.pathname.match(/^\/(ro|en)\/(air|core|pro|signature|bespoke)\/?$/);
-let productVideos={};
+let productVideos={}, metric=()=>{}, activeView="artistic";
 const $ = (s) => document.querySelector(s);
 const modal = server?null:$("dialog");
 let en = initial?.lang==="en",
@@ -59,7 +60,7 @@ try {
 } catch {}
 try {
  const raw=new URLSearchParams(location.search||location.hash.split("?")[1]||"").get("config");
- if(raw){const c=normalizeLine(JSON.parse(raw));if(c)configurations[ids.indexOf(c.model)]={...c};}
+ if(raw){const obj=JSON.parse(raw),c=normalizeLine(obj);if(c&&c.model===direct?.[2])configurations[ids.indexOf(c.model)]={...c};else if(obj.model==="bespoke"&&direct?.[2]==="bespoke"&&hardwareFinishes.includes(obj.hardware)){const custom=normalizeCustom(obj.custom,personalisations.length);if(custom)configurations[4]={...defaults(4),hardware:obj.hardware,custom};}}
 }catch{}
 }
 const esc = v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -269,6 +270,7 @@ function previewMarkup(i,config,view="artistic"){
 function updatePreview(i,view="artistic",focus=false){
   const el=$("#variant-preview"); if(!el)return;
   el.innerHTML=previewMarkup(i,configurations[i],view);
+  activeView=el.querySelector(".gallery-controls button[aria-pressed=true]")?.dataset.view||view;
   const img=el.querySelector(".variant-image");
   if(img) {const fallback=()=>{const stage=img.parentElement;if(!stage)return;stage.classList.remove("has-photo");stage.querySelector(".variant-caption span").textContent=t("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");};img.addEventListener("error",fallback,{once:true});if(img.complete&&!img.naturalWidth)fallback();}
   if(focus)el.querySelector(".gallery-controls button[aria-pressed=true]")?.focus({preventScroll:true});
@@ -324,7 +326,8 @@ if(!server)document.addEventListener("change",e=>{
   else return;
   $("#config-error").textContent="";
   try{localStorage.setItem(configStore,JSON.stringify(configurations));}catch{}
-  updatePreview(i);
+  updatePreview(i,activeView);
+  if(input.name!=="custom-option"||input.checked)metric(input.name==="custom-option"?"custom":input.name,ids[i],input.value);
   const delivery=document.querySelector(".configured-product [data-delivery-model]");if(delivery){delivery.dataset.deliveryVariant=[ids[i].toUpperCase(),c.construction,c.finish,c.hardware].join("-");refreshDeliveryText();}
   if(input.name==="finish")updatePerformance(i,c.finish);
   if(!variantAllowed(i,c))$("#config-error").textContent=t("Această combinație este indisponibilă.","This combination is unavailable.");
@@ -371,14 +374,14 @@ function markup(page,i){
     info(i>=0&&modelVisible(2)) + rewardsSection() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
-    (shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><a href="' +
+    (shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><button type="button" class="analytics-preferences" data-action="analytics-preferences">' + t("Preferințe statistici","Analytics preferences") + '</button><a href="' +
     url() +
     '">↑ ' +
     t("Acasă", "Home") +
     "</a></footer>";
 }
 if(server)return markup(initial.id,ids.indexOf(initial.id));
-function render() {
+function render({preserveScroll=false}={}) {
   if (modal.open) modal.close();
   if(/^#\/(ro|en)\/[a-z]*(?:\?.*)?$/.test(location.hash)){location.reload();return;}
   const lang=direct?.[1]||(location.pathname.startsWith("/en/")?"en":"ro");
@@ -389,11 +392,11 @@ function render() {
   document.documentElement.lang=lang;
   document.title=pageCopy(lang,ids[i]).title;
   $("#site").innerHTML=markup(page,i);
-  if(i>=0&&modelVisible(i))updatePreview(i);
+  if(i>=0&&modelVisible(i))updatePreview(i,activeView);
   bindRewards();
-  if (["technology", "collection", "compare", "design", "delivery", "faq", "rewards"].includes(page))
-    $("#" + page).scrollIntoView();
-  else window.scrollTo(0, 0);
+  if(preserveScroll)return;
+  if(section&&document.getElementById(section))document.getElementById(section).scrollIntoView({block:"start"});
+  else window.scrollTo(0,0);
 }
 // The official Packeta SDK mounts its own cross-origin iframe on demand.
 let lockerCleanup = null, packetaSdk = null;
@@ -450,6 +453,7 @@ function openLockerPicker(config, form, selected, failed) {
 }
 function show(title, body) {
   closeLockerPicker();
+  modal.classList.remove("photo-dialog");
   modal.innerHTML = `<div class="dialog-brand">${logo}</div><div class="top"><h2 id="modalTitle">${title}</h2><button data-action="close" aria-label="${t("Închide", "Close")}">×</button></div>${body}`;
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
@@ -607,13 +611,13 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "share-config": {
-      const n=Number(i),c=normalizeLine({...configurations[n],model:ids[n],quantity:1});
+      const n=Number(i),c=n===4?{model:"bespoke",hardware:configurations[n].hardware,custom:configurations[n].custom}:normalizeLine({...configurations[n],model:ids[n],quantity:1});
       const address=location.origin+"/"+t("ro","en")+"/"+ids[n]+(c?"?config="+encodeURIComponent(JSON.stringify(c)):"");
-      if(navigator.share){navigator.share({title:nameOf(n),url:address}).catch(()=>{});}else if(navigator.clipboard){navigator.clipboard.writeText(address).then(()=>{button.textContent=t("Link copiat","Link copied");}).catch(()=>prompt(t("Copiază linkul","Copy link"),address));}else prompt(t("Copiază linkul","Copy link"),address);
+      if(navigator.share){navigator.share({title:nameOf(n),url:address}).catch(e=>{if(e.name!=="AbortError")prompt(t("Copiază linkul","Copy link"),address);});}else if(navigator.clipboard){navigator.clipboard.writeText(address).then(()=>{button.textContent=t("Link copiat","Link copied");}).catch(()=>prompt(t("Copiază linkul","Copy link"),address));}else prompt(t("Copiază linkul","Copy link"),address);
       break;
     }
     case "preview-scroll":
-      $("#variant-preview")?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
+      ($("#variant-preview .has-photo .variant-image")||$("#variant-preview .variant-illustration, #variant-preview .bespoke-silhouette"))?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center",inline:"center"});
       break;
     case "add": {
       const n=Number(i),config=configurations[n];
@@ -624,7 +628,7 @@ document.addEventListener("click", (e) => {
       if(bag.filter(x=>x.model===line.model).reduce((sum,x)=>sum+x.quantity,0)>=10){$("#config-error").textContent=t("Maximum 10 bucăți per model.","Maximum 10 items per model.");break;}
       const existing=bag.find(x=>lineKey(x)===lineKey(line));
       if(existing)existing.quantity++;else bag.push(line);
-      persist();viewBag();break;
+      metric("add",ids[n]);persist();viewBag();break;
     }
     case "plus":
     case "minus": {
@@ -644,7 +648,7 @@ document.addEventListener("click", (e) => {
     case "checkout":
     case "quote":
       if(action==="quote"&&!modelVisible(4))return;
-      if(action==="quote"||bag.length)checkout(action === "quote");
+      if(action==="quote"||bag.length){metric(action==="quote"?"quote":"checkout",action==="quote"?"bespoke":"home");checkout(action === "quote");}
       break;
   }
 });
@@ -652,17 +656,18 @@ modal.oncancel = (e) => {
   if (busy || lockerCleanup) { e.preventDefault(); if (!busy) closeLockerPicker(); }
 };
 modal.addEventListener("close", closeLockerPicker);
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#/")){location.reload();return;}if(modal.open)modal.close();const section=document.getElementById(location.hash.slice(1));if(section)section.scrollIntoView({block:"start"});else if(!location.hash)window.scrollTo(0,0);});
 async function loadShop(){
- try{const r=await fetch("/api/shop",{cache:"no-store"});if(!r.ok)return;const next=await r.json();if(!Array.isArray(next.products))return;shop=next;prices=ids.map((id,i)=>shop.products.find(p=>p.sku===id.toUpperCase())?.price??defaultPrices[i]);if(!modal.open)render();refreshDelivery();}catch{}
+ try{const r=await fetch("/api/shop",{cache:"no-store"});if(!r.ok)return;const next=await r.json();if(!Array.isArray(next.products))return;shop=next;prices=ids.map((id,i)=>shop.products.find(p=>p.sku===id.toUpperCase())?.price??defaultPrices[i]);if(!modal.open)render({preserveScroll:true});refreshDelivery();}catch{}
 }
-document.addEventListener("click",e=>{const img=e.target.closest("#variant-preview .variant-image");if(img)show(img.dataset.view==="artistic"?aiDisclosure():t("Fotografie produs","Product photograph"),`<img class="zoom-photo" src="${esc(img.getAttribute("src"))}" alt="${esc(img.alt)}">`);});
+document.addEventListener("click",e=>{const img=e.target.closest("#variant-preview .variant-image");if(img){show(img.dataset.view==="artistic"?aiDisclosure():t("Fotografie produs","Product photograph"),`<img class="zoom-photo" src="${esc(img.getAttribute("src"))}" alt="${esc(img.alt)}">`);modal.classList.add("photo-dialog");}});
 document.addEventListener("keydown",e=>{if(e.target.matches?.("#variant-preview .variant-image")&&["Enter"," "].includes(e.key)){e.preventDefault();e.target.click();}});
 let swipe=null;document.addEventListener("touchstart",e=>{if(e.target.closest("#variant-preview"))swipe={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
 document.addEventListener("touchend",e=>{if(!swipe)return;const dx=e.changedTouches[0].clientX-swipe.x,dy=e.changedTouches[0].clientY-swipe.y;swipe=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy))return;const buttons=[...document.querySelectorAll(".gallery-controls button")],index=buttons.findIndex(b=>b.getAttribute("aria-pressed")==="true");if(buttons.length>1)buttons[(index+(dx<0?1:buttons.length-1))%buttons.length].click();},{passive:true});
 render();
+metric=setupMetrics({language:t("ro","en"),model:direct?.[2]||"home",privacy:legalUrl("privacy")});
 if(!$("#store-data")){refreshDelivery();loadShop();}
-fetch("/api/studio/videos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.videos){productVideos=Object.fromEntries(d.videos.map(v=>[v.sku,v.url]));if(Object.keys(productVideos).length&&!modal.open)render();}}).catch(()=>{});
+fetch("/api/studio/videos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.videos){productVideos=Object.fromEntries(d.videos.map(v=>[v.sku,v.url]));if(Object.keys(productVideos).length&&!modal.open){const gallery=$(".product-gallery"),src=direct&&productVideos[direct[2].toUpperCase()];if(gallery&&src&&!gallery.querySelector("video")){const video=document.createElement("video");video.className="product-video";video.controls=true;video.playsInline=true;video.preload="none";video.src=src;gallery.append(video);}}}}).catch(()=>{});
 window.addEventListener("focus",refreshDelivery);
 window.addEventListener("pageshow",e=>{if(e.persisted)loadShop();});
 if (location.protocol !== "file:")

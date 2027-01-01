@@ -13,7 +13,7 @@ const reply=(body,type,method)=>new Response(method==="HEAD"?null:body,{headers:
 export async function searchPage(request,env){
  const {origin,pathname,search}=new URL(request.url),method=request.method;
  if(!["GET","HEAD"].includes(method))return new Response(null,{status:405,headers:{Allow:"GET, HEAD"}});
- if(pathname==="/robots.txt")return reply("User-agent: *\nDisallow: /admin/\nDisallow: /api/studio/\nDisallow: /api/orders\nDisallow: /api/rewards\nDisallow: /api/discount\nDisallow: /api/certificate\nSitemap: "+origin+"/sitemap.xml\n","text/plain",method);
+ if(pathname==="/robots.txt")return reply("User-agent: *\nDisallow: /admin/\nDisallow: /api/studio/\nDisallow: /api/orders\nDisallow: /api/metrics\nDisallow: /api/rewards\nDisallow: /api/discount\nDisallow: /api/certificate\nSitemap: "+origin+"/sitemap.xml\n","text/plain",method);
  const lang=pathname.startsWith("/en")?"en":"ro";
  const match=pathname.match(/^\/(ro|en)\/([a-z]+)\/?$/);
  const id=match?.[2]||"";

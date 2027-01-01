@@ -1,3 +1,4 @@
+import {collectMetric} from "./analytics.mjs";
 import {searchPage} from "./seo.mjs";
 import {submitReward,rewardDiscount} from "./rewards.mjs";
 import {commerce,publicPhoto,certificate,discount,variantKey} from "./commerce.mjs";
@@ -75,6 +76,7 @@ export default {
       return admin(request, env);
     if(url.pathname.startsWith("/api/studio/")){try{return await studioPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
     if(["/","/index.html","/ro","/en","/robots.txt","/sitemap.xml"].includes(url.pathname)||/^\/(ro|en)\//.test(url.pathname))return searchPage(request,env);
+    if(url.pathname==="/api/metrics")return collectMetric(request,env.DB,body);
     const live = await salesLive(env);
     if(url.pathname==="/api/rewards"){
       if(request.method==="POST"&&!live)return reply({error:"closed"},503);

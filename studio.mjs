@@ -1,3 +1,4 @@
+import {metricsSummary} from "./analytics.mjs";
 const models=["AIR","CORE","PRO","SIGNATURE","BESPOKE"];
 export const stages=["queued","design","printing","finishing","quality","ready"];
 export const costs=["material","energy","equipment","hardware","technology","packaging","documents","shipping","cod","labor","other"];
@@ -43,6 +44,7 @@ export async function studioAdmin(req,db,body,env){
  await ensureStudio(db);
  const u=new URL(req.url),a=u.pathname.split("/").pop();
  if(req.method==="GET"){
+  if(a==="analytics"){const days=[7,30,90,365].includes(+u.searchParams.get("days"))?+u.searchParams.get("days"):30;return json(await metricsSummary(db,days));}
   if(a==="image"){
    const id=u.searchParams.get("id"),kind=u.searchParams.get("kind");
    if(!uuid(id)||!["qc","design"].includes(kind))return fail();
