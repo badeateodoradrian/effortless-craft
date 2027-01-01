@@ -1,3 +1,4 @@
+import {mediaUrl} from "./public/content-runtime.mjs";
 import {storefront} from "./public/app.js";
 import {storePath,pageCopy} from "./public/search-copy.mjs";
 import {modelIds,defaults} from "./public/configuration.mjs";
@@ -34,13 +35,13 @@ export async function searchPage(request,env){
   const availability=Object.fromEntries(stock.map(p=>[p.sku.toLowerCase(),p.mode]));
   const shop={...catalog,variants:catalog.variants.map(({key,stock,hidden,mode})=>({key,available:stock>0||mode!=="in_stock",hidden,mode}))};
   const product=items.find(p=>p.sku.toLowerCase()===id);
-  const {title,description}=pageCopy(lang,id,product);
+  const {title,description}=pageCopy(lang,id,product,catalog.content?.text);
   const label=lang==="en"?"SHIELD wallets":"Portofele SHIELD";
   const name=product?"SHIELD "+product.sku:label;
   const gallery=product&&finishGallery(id,defaults(modelIds.indexOf(id)));
   const override=product&&product.sku+"-CARBON-STEEL-exterior";
   const image=override&&shop.photos.includes(override)?"/api/photo?key="+override:gallery?.exterior;
-  const preview=origin+(image||(id?"/brand/logo-gold.webp":"/presentation/overview.webp"));
+  const preview=origin+(image||(id?"/brand/logo-gold.webp":mediaUrl(catalog.content?.media,"hero","/presentation/overview.webp")));
   const brand={"@type":"Brand",name:"EFFORTLESS CRAFT"};
   const graph=[{"@type":"WebSite","@id":origin+"/#website",url:origin+"/",name:"Effortless Craft",inLanguage:langs}];
   if(product){

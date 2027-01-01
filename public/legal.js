@@ -115,42 +115,53 @@ const english = {
   ]
 };
 function returnForm(en) {
-  const t=(ro,eng)=>en?eng:ro;
+  const ft=(i,ro,eng)=>legalEsc(legalValue("legal-form-field-"+i,en?"en":"ro",en?eng:ro));
   const field=(label,kind="text",wide=false)=>'<label'+(wide?' class="wide"':'')+'>'+label+'<input type="'+kind+'" maxlength="200" autocomplete="off"></label>';
-  return `<p>${t("Model de declarație de retragere, conform anexei la OUG nr. 34/2014. Completați doar dacă doriți retragerea din contract.","Model withdrawal declaration under the annex to Emergency Ordinance 34/2014. Complete only if you wish to withdraw from the contract.")}</p>
-  <p>${t("La retragerea voluntară, costul direct al transportului de retur revine clientului, în condițiile legii. Livrarea standard inițială gratuită nu se taxează retroactiv. Pentru o neconformitate consultați pagina de garanție.","For voluntary withdrawal, the customer bears the direct return shipping cost subject to applicable law. Free initial standard delivery is not charged retrospectively. For non-conforming goods, see the guarantee policy.")}</p>
-  <p>${t("Către: EFFORTLESS CRAFT — utilizați datele de contact indicate în informațiile contractuale.","To: EFFORTLESS CRAFT — use the contact details provided in the contractual information.")}</p>
-  <p>${t("Vă informez prin prezenta că doresc să mă retrag din contractul privind vânzarea următoarelor produse.","I hereby notify you that I wish to withdraw from my contract for the sale of the following goods.")}</p>
+  return `<p>${ft(0,"Model de declarație de retragere, conform anexei la OUG nr. 34/2014. Completați doar dacă doriți retragerea din contract.","Model withdrawal declaration under the annex to Emergency Ordinance 34/2014. Complete only if you wish to withdraw from the contract.")}</p>
+  <p>${ft(1,"La retragerea voluntară, costul direct al transportului de retur revine clientului, în condițiile legii. Livrarea standard inițială gratuită nu se taxează retroactiv. Pentru o neconformitate consultați pagina de garanție.","For voluntary withdrawal, the customer bears the direct return shipping cost subject to applicable law. Free initial standard delivery is not charged retrospectively. For non-conforming goods, see the guarantee policy.")}</p>
+  <p>${ft(2,"Către: EFFORTLESS CRAFT — utilizați datele de contact indicate în informațiile contractuale.","To: EFFORTLESS CRAFT — use the contact details provided in the contractual information.")}</p>
+  <p>${ft(3,"Vă informez prin prezenta că doresc să mă retrag din contractul privind vânzarea următoarelor produse.","I hereby notify you that I wish to withdraw from my contract for the sale of the following goods.")}</p>
   <div class="return-fields">
-  ${field(t("Nume complet","Full name"),"text",true)}
-  ${field(t("Adresa consumatorului","Consumer address"),"text",true)}
+  ${field(ft(4,"Nume complet","Full name"),"text",true)}
+  ${field(ft(5,"Adresa consumatorului","Consumer address"),"text",true)}
   ${field("Email","email")}
-  ${field(t("Referința comenzii (dacă este disponibilă)","Order reference (if available)"))}
-  <label class="wide">${t("Produse și cantități","Products and quantities")}<textarea maxlength="500"></textarea></label>
-  ${field(t("Data comenzii","Order date"),"date")}
-  ${field(t("Data primirii","Date received"),"date")}
-  ${field(t("Data declarației","Declaration date"),"date")}
-  ${field(t("Semnătura (doar pentru formular pe hârtie)","Signature (paper form only)"))}
+  ${field(ft(6,"Referința comenzii (dacă este disponibilă)","Order reference (if available)"))}
+  <label class="wide">${ft(7,"Produse și cantități","Products and quantities")}<textarea maxlength="500"></textarea></label>
+  ${field(ft(8,"Data comenzii","Order date"),"date")}
+  ${field(ft(9,"Data primirii","Date received"),"date")}
+  ${field(ft(10,"Data declarației","Declaration date"),"date")}
+  ${field(ft(11,"Semnătura (doar pentru formular pe hârtie)","Signature (paper form only)"))}
   </div>
-  <div class="print-fields" id="print-fields"></div><button type="button" class="legal-print" id="print-return">${t("Tipărește / Salvează PDF","Print / Save PDF")}</button>
-  <p class="legal-return-note">${t("Formularul poate fi tipărit sau salvat ca PDF. Pentru a comunica retragerea, transmiteți formularul completat printr-un canal de contact indicat în informațiile contractuale. Nu introduceți date bancare.","The form can be printed or saved as PDF. To notify withdrawal, send the completed form through a contact channel specified in the contractual information. Do not enter bank details.")}</p>`;
+  <div class="print-fields" id="print-fields"></div><button type="button" class="legal-print" id="print-return">${ft(12,"Tipărește / Salvează PDF","Print / Save PDF")}</button>
+  <p class="legal-return-note">${ft(13,"Formularul poate fi tipărit sau salvat ca PDF. Pentru a comunica retragerea, transmiteți formularul completat printr-un canal de contact indicat în informațiile contractuale. Nu introduceți date bancare.","The form can be printed or saved as PDF. To notify withdrawal, send the completed form through a contact channel specified in the contractual information. Do not enter bank details.")}</p>`;
+}
+let legalOverrides={text:{},media:{}};
+const legalEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const legalValue=(key,l,original)=>typeof legalOverrides.text?.[key]?.[l]==="string"?legalOverrides.text[key][l]:original;
+const legalTitle=(page,l,i)=>legalEsc(legalValue("legal-"+page+"-title",l,labels[page][i]));
+function legalParagraph(page,index,l,original){
+ const value=legalOverrides.text?.["legal-"+page+"-"+index+"-body"]?.[l];
+ if(typeof value!=="string")return original;
+ // Preserve links from the shipped legal document; editable content is plain text.
+ const links=original.match(/<a\b[^>]*>.*?<\/a>/gi)||[];
+ return legalEsc(value).replace(/\n/g,"<br>")+(links.length?" · "+links.join(" · "):"");
 }
 function render(){
   const [,lang,requested]=location.hash.split("/");
   const en=lang==="en",l=en?"en":"ro",i=en?1:0;
   const page=requested==="notice"||Object.hasOwn(labels,requested)?requested:"terms";
-  const title=page==="notice"?(en?"Legal guarantee":"Garanția legală"):labels[page][i];
+  const title=page==="notice"?(en?"Legal guarantee":"Garanția legală"):legalTitle(page,l,i);
   document.documentElement.lang=l;
-  document.title=title+" — EFFORTLESS CRAFT";
+  document.title=(page==="notice"?title:legalValue("legal-"+page+"-title",l,labels[page][i]))+" — EFFORTLESS CRAFT";
   document.getElementById("legal-ro").href="#/ro/"+page;
   document.getElementById("legal-en").href="#/en/"+page;
   for(const id of ["legal-home","legal-back","legal-footer-home"])document.getElementById(id).href="/#/"+l+"/";
   document.getElementById("legal-back").textContent=en?"← Store":"← Magazin";
-  document.getElementById("legal-navigation").innerHTML=Object.entries(labels).map(([k,v])=>`<a href="#/${l}/${k}"${k===(page==="notice"?"warranty":page)?' aria-current="page"':''}>${v[i]}</a>`).join("");
+  document.getElementById("legal-navigation").innerHTML=Object.entries(labels).map(([k,v])=>`<a href="#/${l}/${k}"${k===(page==="notice"?"warranty":page)?' aria-current="page"':''}>${legalTitle(k,l,i)}</a>`).join("");
 
   const notice=page==="notice"?`<p><a href="#/${l}/warranty">${en?"← Product guarantee policy":"← Condițiile de garanție"}</a></p><a class="guarantee-notice" href="/brand/guarantee-${l}.webp" target="_blank" rel="noopener"><img src="/brand/guarantee-${l}.webp" width="1075" height="1521" alt="${en?"Legal guarantee: minimum two years.":"Garanția legală: minimum doi ani."}"></a><p><a href="${en?"https://europa.eu/youreurope/guarantees":"https://europa.eu/youreurope/garanții"}">${en?"Consumer guarantee rights in the EU":"Drepturile consumatorilor privind garanția în UE"}</a></p>`:"";
   const policyLink=page==="warranty"?`<p class="guarantee-policy-link"><a href="#/${l}/notice">${en?"Your legal guarantee rights":"Drepturile privind garanția legală"}</a></p>`:"";
-  const sections=page==="notice"?notice:page==="form"?returnForm(en):(en?english:content)[page].map(([h,p])=>`<h2>${h}</h2><p>${p}</p>`).join("")+policyLink;
+  const sections=page==="notice"?notice:page==="form"?returnForm(en):(en?english:content)[page].map(([h,p],index)=>`<h2>${legalEsc(legalValue("legal-"+page+"-"+index+"-heading",l,h))}</h2><p>${legalParagraph(page,index,l,p)}</p>`).join("")+policyLink;
    document.getElementById("legal-content").innerHTML=`<h1>${title}</h1>${sections}`;
   if(page==="form")document.getElementById("print-return").addEventListener("click",()=>{
     const target=document.getElementById("print-fields");
@@ -177,7 +188,7 @@ function showSeller(){
  const heading=document.createElement("h2");heading.textContent=lang?"Seller information":"Datele vânzătorului";section.append(heading);
  for(const [key,label] of Object.entries(lang?{seller:"Seller",registration:"Registration",address:"Address",returnAddress:"Return address",email:"Email",phone:"Phone"}:{seller:"Vânzător",registration:"Identificare",address:"Adresă",returnAddress:"Adresă retur",email:"Email",phone:"Telefon"})){if(sellerDetails[key]){const p=document.createElement("p");p.textContent=label+": "+sellerDetails[key];section.append(p);}}
  el.querySelector("h1")?.after(section);
- if(page==="terms"&&sellerDetails.seller&&sellerDetails.address&&sellerDetails.email&&sellerDetails.phone){const headings=[...el.querySelectorAll("h2")];const first=headings.find(h=>h.textContent==="EFFORTLESS CRAFT");if(first?.nextElementSibling)first.nextElementSibling.textContent=lang?"Independent design brand dedicated to original design and the SHIELD collection.":"Brand de design independent, dedicat creației originale și colecției SHIELD.";}
+ if(page==="terms"&&sellerDetails.seller&&sellerDetails.address&&sellerDetails.email&&sellerDetails.phone){const headings=[...el.querySelectorAll("h2")];const first=headings.find(h=>h.textContent==="EFFORTLESS CRAFT");if(first?.nextElementSibling&&!Object.hasOwn(legalOverrides.text?.["legal-terms-0-body"]||{},lang?"en":"ro"))first.nextElementSibling.textContent=lang?"Independent design brand dedicated to original design and the SHIELD collection.":"Brand de design independent, dedicat creației originale și colecției SHIELD.";}
 }
 function showStudioNotice(){
  const el=document.getElementById("legal-content");if(!el)return;const page=location.hash.split("/")[2]||"terms",en=document.documentElement.lang==="en";
@@ -189,3 +200,5 @@ function showStudioNotice(){
 }
 window.addEventListener("hashchange",()=>{showSeller();showStudioNotice();});showStudioNotice();
 fetch("/api/studio/seller",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{sellerDetails=d;showSeller();}).catch(()=>{});
+
+fetch("/api/site-content",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!d)return;legalOverrides=d;if(d.media?.logo){const img=document.querySelector(".brand-logo");if(img)img.src="/api/site-media?slot=logo&v="+encodeURIComponent(d.media.logo.version);}if(location.hash.split("/")[2]!=="form"||![...document.querySelectorAll(".return-fields input,.return-fields textarea")].some(e=>e.value)){render();showSeller();showStudioNotice();}}).catch(()=>{});

@@ -1,3 +1,4 @@
+import {siteAdmin} from "./site-content.mjs";
 import {syncDocuments} from "./documents.mjs";
 import {verifyTotp} from "./totp.mjs";
 import {whatsappAdmin} from "./whatsapp.mjs";
@@ -108,7 +109,7 @@ export async function admin(req, env) {
     path === "/admin/" ||
     path === "/admin/index.html" ||
     path === "/admin/admin.js" ||
-    path === "/admin/admin.css" || ["/admin/studio","/admin/studio.html","/admin/studio.js","/admin/document-center.js","/admin/studio.css","/admin/qr.js","/admin/whatsapp.js","/admin/whatsapp.css"].includes(path)
+    path === "/admin/admin.css" || ["/admin/studio","/admin/studio.html","/admin/studio.js","/admin/document-center.js","/admin/content-editor.js","/admin/studio.css","/admin/qr.js","/admin/whatsapp.js","/admin/whatsapp.css"].includes(path)
   ) {
     if (req.method !== "GET" && req.method !== "HEAD") return json({}, 405);
     const target = new URL(req.url);
@@ -173,6 +174,7 @@ export async function admin(req, env) {
       return json({ok:true},200,{"Set-Cookie":cookie("",0)});
     }
     if (path.startsWith("/admin/api/whatsapp/")) return await whatsappAdmin(req,env.DB,body);
+    if(path==="/admin/api/content")return await siteAdmin(req,env.DB,body);
     if (path.startsWith("/admin/api/studio/")) return await studioAdmin(req,env.DB,body,env);
     if (path === "/admin/api/logout" && method === "POST")
       return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });

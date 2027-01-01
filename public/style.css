@@ -881,3 +881,4 @@ dialog.photo-dialog{width:min(1050px,96vw);max-height:94dvh;padding:14px;overflo
 @media(max-width:600px){.choice-photo{width:42px;height:42px}.configured-product .config-options{flex-wrap:wrap}}
 
 .verified-review{border-top:1px solid #444;padding:12px 0}.verified-review b{color:#d4af37}.verified-review p{white-space:pre-wrap;overflow-wrap:anywhere}
+.home-video{max-width:1080px;margin:0 auto;padding:24px}.home-video video{display:block;width:100%;max-height:75vh;object-fit:contain}

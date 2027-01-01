@@ -1,3 +1,4 @@
+import {getSiteContent,siteMedia} from "./site-content.mjs";
 import {syncDocuments} from "./documents.mjs";
 import {reviewsPublic} from "./reviews.mjs";
 import {collectMetric} from "./analytics.mjs";
@@ -80,6 +81,8 @@ export default {
     if(["/api/studio/review","/api/studio/reviews"].includes(url.pathname)){try{return await reviewsPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
     if(url.pathname.startsWith("/api/studio/")){try{return await studioPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
     if(["/","/index.html","/ro","/en","/robots.txt","/sitemap.xml"].includes(url.pathname)||/^\/(ro|en)\//.test(url.pathname))return searchPage(request,env);
+    if(url.pathname==="/api/site-media")return siteMedia(request,env.DB);
+    if(url.pathname==="/api/site-content"&&request.method==="GET"){try{return reply(await getSiteContent(env.DB));}catch{return reply({error:"unavailable"},503);}}
     if(url.pathname==="/api/metrics")return collectMetric(request,env.DB,body);
     const live = await salesLive(env);
     if(url.pathname==="/api/rewards"){

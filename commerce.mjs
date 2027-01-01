@@ -1,3 +1,4 @@
+import {getSiteContent} from "./site-content.mjs";
 import {defaultPerformance,normalizePerformance} from "./public/performance.mjs";
 import {modelIds,modelPrices,constructionOptions,finishes,hardwareFinishes,normalizeLine,deliveryModes} from "./public/configuration.mjs";
 const skus=modelIds.map(x=>x.toUpperCase());
@@ -41,7 +42,7 @@ export async function commerce(db,privateView=false,readOnly=false){
  db.prepare("SELECT sku,config FROM shop_products").all(),db.prepare("SELECT v.key,v.stock,v.hidden,COALESCE(m.mode,'in_stock') AS mode FROM shop_variants v LEFT JOIN shop_variant_modes m ON v.key=m.key").all(),db.prepare("SELECT key FROM shop_photos").all(),db.prepare("SELECT cfg FROM shop_settings WHERE id=1").first()]);
  const products=skus.map((sku,i)=>{const a=JSON.parse(p.results.find(x=>x.sku===sku)?.config||"{}");return {sku,price:a.price??modelPrices[i],hidden:!!a.hidden,specs:a.specs||{},performance:normalizePerformance(a.performance)||defaultPerformance(sku),...(privateView?{cost:a.cost??null}:{} )}});
  const settings=JSON.parse(s?.cfg||"{}");
- const result={products,variants:v.results.map(x=>({...x,hidden:!!x.hidden})),photos:ph.results.map(x=>x.key),settings};
+ const result={products,variants:v.results.map(x=>({...x,hidden:!!x.hidden})),photos:ph.results.map(x=>x.key),settings,content:await getSiteContent(db)};
  if(privateView){result.discounts=(await db.prepare("SELECT code,percent,active FROM shop_discounts ORDER BY code").all()).results;}
  return result;
 }

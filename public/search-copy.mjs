@@ -16,9 +16,10 @@ const copy={
  bespoke:["SHIELD BESPOKE – Custom wallet","Work with the studio to define the configuration, finish and details of your wallet. Price and lead time are agreed in an individual quote."]
  }
 };
-export function pageCopy(lang,id,product){
+export function pageCopy(lang,id,product,content={}){
  const [title,description]=copy[lang][id||"home"];
- return {title:id?title+" | Effortless Craft":title,description:product?.specs?.[lang==="en"?"descriptionEn":"descriptionRo"]?.trim()||description};
+ const key="seo-"+(id||"home");
+ return {title:content[key+"-title"]?.[lang]??(id?title+" | Effortless Craft":title),description:content[key+"-description"]?.[lang]??(product?.specs?.[lang==="en"?"descriptionEn":"descriptionRo"]?.trim()||description)};
 }
 export function storePath(lang,page=""){
  const home=lang==="en"?"/en/":"/";

@@ -1,3 +1,4 @@
+import {copyKey,contentValue,mediaUrl} from "./content-runtime.mjs";
 import {setupMetrics} from "./metrics.mjs";
 import {performanceMetrics,performanceFinishes,defaultPerformance,normalizePerformance} from "./performance.mjs";
 import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes,normalizeCustom} from "./configuration.mjs";
@@ -64,7 +65,12 @@ try {
 }catch{}
 }
 const esc = v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const t = (ro, eng) => (en ? eng : ro);
+const lang=()=>en?"en":"ro";
+const rawT=(ro,eng)=>contentValue(shop.content?.text,copyKey(ro,eng),lang(),en?eng:ro);
+const t=(ro,eng)=>{const v=rawT(ro,eng);return v===(en?eng:ro)?v:esc(v);};
+const copy=(key,fallback)=>esc(contentValue(shop.content?.text,key,lang(),fallback));
+const media=(slot,fallback="")=>mediaUrl(shop.content?.media,slot,fallback);
+const videoSrc=sku=>media("video-"+sku,productVideos[sku]||"");
 function deliveryLabel(mode){
   return ({
     in_stock:t("În stoc · 1–3 zile","In stock · 1–3 days"),
@@ -77,7 +83,7 @@ function deliveryInfo(i,c=null){
  return `<span class="delivery-info" data-delivery-model="${ids[i]}" ${c?`data-delivery-variant="${esc([ids[i].toUpperCase(),c.construction,c.finish,c.hardware].join("-"))}"`:""}>${t("Durată de livrare","Delivery time")}: <strong>${v?.hidden||v?.available===false?t("Indisponibil","Unavailable"):deliveryLabel(v?.mode||availability[ids[i]])}</strong></span>`;
 }
 function refreshDeliveryText(){
- for(const el of document.querySelectorAll("[data-delivery-model]")){const v=shop.variants.find(v=>v.key===el.dataset.deliveryVariant);el.querySelector("strong").textContent=v?.hidden||v?.available===false?t("Indisponibil","Unavailable"):deliveryLabel(v?.mode||availability[el.dataset.deliveryModel]);}
+ for(const el of document.querySelectorAll("[data-delivery-model]")){const v=shop.variants.find(v=>v.key===el.dataset.deliveryVariant);el.querySelector("strong").textContent=v?.hidden||v?.available===false?rawT("Indisponibil","Unavailable"):deliveryLabel(v?.mode||availability[el.dataset.deliveryModel]);}
 }
 async function refreshDelivery(){
   try{
@@ -105,15 +111,15 @@ const truck = icon(
   "M2 17V5h13v12H8M2 17h2m11-9h4l3 5v4h-1m-6 0h2M8 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0M21 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
 );
 const card = icon("M2 5h20v14H2zM2 10h20M6 15h4");
-const logo = '<img class="brand-logo" src="/brand/logo-gold.webp" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary.">';
-const brand = () => `<a class="brand" href="${url()}" aria-label="EFFORTLESS CRAFT">${logo}</a>`;
+const logo = ()=>`<img class="brand-logo" src="${esc(media("logo","/brand/logo-gold.webp"))}" width="960" height="657" alt="EFFORTLESS CRAFT — Crafted beyond ordinary.">`;
+const brand = () => `<a class="brand" href="${url()}" aria-label="EFFORTLESS CRAFT">${logo()}</a>`;
 const shipping = () =>
   t("Livrare gratuită la punct Packeta", "Free pickup point delivery");
 const payment = () => t("Plată ramburs", "Pay on pickup");
 const benefits = () =>
   `<div class="benefits"><span>${truck}${shipping()}</span><span>${card}${payment()}</span></div>`;
-const realPhoto=(i,c=defaults(i))=>i===4?undefined:galleryFor(i,c)?.exterior;
-const artPhoto=(i,c=defaults(i))=>i===4?undefined:galleryFor(i,c)?.artistic;
+const realPhoto=(i,c=defaults(i))=>galleryFor(i,c)?.exterior;
+const artPhoto=(i,c=defaults(i))=>galleryFor(i,c)?.artistic;
 const listPhoto=i=>(artPhoto(i)||realPhoto(i))?`<img class="photo collection-real ${artPhoto(i)?"collection-art":""}" src="${esc(artPhoto(i)||realPhoto(i))}" alt="${nameOf(i)} · ${defaults(i).finish} · ${defaults(i).hardware}" width="1100" height="1100" loading="lazy">`:photo(i);
 const bespokeSilhouette=()=>`<div class="photo bespoke-silhouette" role="img" aria-label="${t("SHIELD BESPOKE · Siluetă de scut cu semnul întrebării","SHIELD BESPOKE · Shield silhouette with a question mark")}" style="display:grid;place-items:center;container-type:inline-size;background:radial-gradient(ellipse at 50% 43%,#3a3a39 0%,#1a1a1a 52%,#090909 100%);overflow:hidden"><div aria-hidden="true" style="position:relative;width:53%;aspect-ratio:0.76;filter:drop-shadow(0 13px 15px #000b);display:grid;place-items:center"><div style="position:absolute;inset:0;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#777 0%,#353535 22%,#171717 70%,#555 100%)"></div><div style="position:absolute;inset:2px;clip-path:polygon(15% 0,85% 0,100% 14%,100% 100%,0 100%,0 14%);background:linear-gradient(145deg,#171717,#080808 58%,#121212)"></div><span style="position:relative;color:#e5e2dc;font-size:clamp(28px,24cqw,170px);font-weight:500;line-height:1;text-shadow:0 3px 14px #000">?</span></div></div>`;
 const photo = (i) => i===4?bespokeSilhouette():
@@ -142,13 +148,13 @@ function header(page) {
 }
 function hero() {
  return `<div class="copy">
-   <div class="maker">EFFORTLESS CRAFT</div>
-   <p lang="en">Crafted beyond ordinary.</p>
-   <h1>SHIELD</h1>
+   <div class="maker">${copy("hero-brand","EFFORTLESS CRAFT")}</div>
+   <p lang="en">${copy("hero-tagline","Crafted beyond ordinary.")}</p>
+   <h1>${copy("hero-title","SHIELD")}</h1>
    <a class="discover" href="${url("collection")}">${t("Descoperă colecția","Explore the collection")}${arrow}</a>
  </div>
- <div class="hero-presentations"><img class="presentation-image" src="/presentation/overview-small.webp?v=gold" srcset="/presentation/overview-small.webp?v=gold 960w, /presentation/overview.webp?v=gold 1774w" sizes="(max-width: 800px) 90vw, 55vw" width="1774" height="1450" alt="${esc(t("SHIELD: design original, personalizare, fără logo și caracteristici de rezistență și întreținere","SHIELD: original design, personalisation, no logo, resistance and care features"))}" decoding="async" fetchpriority="high">
- ${en?`<p class="presentation-note" lang="en">Original design · Customisation · Discreet branding · Wear, water, solar and oil resistance · Seamless construction · Easy care. See SHIELD PERFORMANCE for ratings.</p>`:""}
+ <div class="hero-presentations"><img class="presentation-image" src="${esc(media("hero","/presentation/overview-small.webp?v=gold"))}" ${shop.content?.media?.hero?"":`srcset="/presentation/overview-small.webp?v=gold 960w, /presentation/overview.webp?v=gold 1774w"`} sizes="(max-width: 800px) 90vw, 55vw" width="1774" height="1450" alt="${esc(rawT("SHIELD: design original, personalizare, fără logo și caracteristici de rezistență și întreținere","SHIELD: original design, personalisation, no logo, resistance and care features"))}" decoding="async" fetchpriority="high">
+ ${(en||shop.content?.text?.["hero-en-note"]?.ro)?`<p class="presentation-note" lang="${lang()}">${copy("hero-en-note",en?"Original design · Customisation · Discreet branding · Wear, water, solar and oil resistance · Seamless construction · Easy care. See SHIELD PERFORMANCE for ratings.":"")}</p>`:""}
  <p class="presentation-note">${aiDisclosure()} · ${t("Prezentare ilustrativă a designului și caracteristicilor SHIELD.","Illustrative presentation of SHIELD design and features.")}</p></div>`;
 }
 
@@ -159,11 +165,11 @@ function technologySection() {
     ["nfc", "NFC TAG", "NFC TAG", "Write your own compatible contact or website link to the NFC tag, using an NFC writer. No hosted profile is included."]
   ];
   return `<section id="technology" aria-labelledby="technology-title"><h2 id="technology-title">${t("Tehnologie","Technology")}</h2>
-  <div class="technology-grid">${visuals.map(([file,ro,eng,description])=>`<figure class="technology-card"><img src="/presentation/${file}.webp" width="1122" height="1402" loading="lazy" decoding="async" alt="${esc(t(ro,eng))}"><figcaption>${aiCaption()}${en?`<p class="technology-translation" lang="en">${esc(description)} <span>PRO · SIGNATURE · BESPOKE</span></p>`:""}</figcaption></figure>`).join("")}</div></section>`;
+  <div class="technology-grid">${visuals.map(([file,ro,eng,description])=>`<figure class="technology-card"><img src="${esc(media(file,"/presentation/"+file+".webp"))}" width="1122" height="1402" loading="lazy" decoding="async" alt="${esc(rawT(ro,eng))}"><figcaption>${aiCaption()}${(en||shop.content?.text?.["tech-"+file]?.ro)?`<p class="technology-translation" lang="${lang()}">${copy("tech-"+file,en?description:"")} <span>PRO · SIGNATURE · BESPOKE</span></p>`:""}</figcaption></figure>`).join("")}</div></section>`;
 }
 function collection() {
   return `<section id="collection"><h2>${t("Colecția de portofele SHIELD", "The SHIELD wallet collection")}</h2>
- <div class="collection-guide"><button class="view-preview" data-action="recommend">${t("Găsește modelul potrivit","Find your model")} →</button></div><div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}${(artPhoto(i)||!realPhoto(i))&&i!==4?aiCaption():""}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
+ <div class="collection-guide"><button class="view-preview" data-action="recommend">${t("Găsește modelul potrivit","Find your model")} →</button></div><div class="grid">${ids.map((id, i) => modelVisible(i)?`<a class="model" href="${url(id)}">${listPhoto(i)}${(artPhoto(i)||(!realPhoto(i)&&i!==4))?aiCaption():""}<strong>${nameOf(i)}${icon("M5 19 19 5M6 5h13v13")}</strong>${money(prices[i])}${deliveryInfo(i)}</a>`:"").join("")}</div><p class="note">${concept()}</p></section>`;
 }
 function compare(){
  const items=ids.map((_,i)=>i).filter(modelVisible);
@@ -183,7 +189,7 @@ function performanceContent(i,finish){
 function performanceSection(i){
  if(!modelVisible(i))i=ids.findIndex((_,j)=>modelVisible(j));if(i<0)return "";
  const finish=configurations[i]?.finish||"CARBON";
- return `<section id="performance" class="shield-performance"><h2>SHIELD PERFORMANCE</h2><div id="performance-content" data-model="${i}" data-finish="${finish}">${performanceContent(i,finish)}</div></section>`;
+ return `<section id="performance" class="shield-performance"><h2>${copy("performance-title","SHIELD PERFORMANCE")}</h2><div id="performance-content" data-model="${i}" data-finish="${finish}">${performanceContent(i,finish)}</div></section>`;
 }
 function updatePerformance(i,finish,focus){
  const el=$("#performance-content");if(!el||!modelVisible(i)||!performanceFinishes.includes(finish))return;
@@ -225,8 +231,8 @@ function info(showPromo) {
       ),
     ],
   ];
-  return `${showPromo?`<section id="design" class="split"><div class="macro" role="img" aria-label="${t("Ilustrație a modelului SHIELD PRO","SHIELD PRO illustration")}">${aiCaption()}</div><article><h2>SHIELD PRO</h2><p>${t("Rotește ușor portofelul. Pe negrul mat, lumina trece de la o fațetă la alta și desenează de fiecare dată un alt relief.", "Turn the wallet slightly. Light moves from one matte black facet to the next, revealing a different pattern with every turn.")}</p><a class="line" href="${url("pro")}">${t("Vezi modelul", "View model")} ${arrow}</a></article></section>`:""}
- <section ${showPromo?"":'id="design"'} class="craft-editorial"><article><h2>THE DESIGN</h2><p>${t("Geometria scutului definește silueta SHIELD.","The shield geometry defines the SHIELD silhouette.")}</p></article><article><h2>THE MATERIAL</h2><p>${t("CARBON, ORIGINAL și GRANITE. Trei finisaje distincte.","CARBON, ORIGINAL and GRANITE. Three distinct finishes.")}</p></article><article><h2>THE CRAFT</h2><p>${t("Explorează configurațiile și personalizarea SIGNATURE și BESPOKE.","Explore configurations and SIGNATURE and BESPOKE personalisation.")}</p></article></section>
+  return `${showPromo?`<section id="design" class="split"><div class="macro" ${shop.content?.media?.["pro-promo"]?`style="background-image:url('${esc(media("pro-promo"))}')"`:""} role="img" aria-label="${t("Ilustrație a modelului SHIELD PRO","SHIELD PRO illustration")}">${aiCaption()}</div><article><h2>SHIELD PRO</h2><p>${t("Rotește ușor portofelul. Pe negrul mat, lumina trece de la o fațetă la alta și desenează de fiecare dată un alt relief.", "Turn the wallet slightly. Light moves from one matte black facet to the next, revealing a different pattern with every turn.")}</p><a class="line" href="${url("pro")}">${t("Vezi modelul", "View model")} ${arrow}</a></article></section>`:""}
+ <section ${showPromo?"":'id="design"'} class="craft-editorial"><article><h2>${copy("editorial-design","THE DESIGN")}</h2><p>${t("Geometria scutului definește silueta SHIELD.","The shield geometry defines the SHIELD silhouette.")}</p></article><article><h2>${copy("editorial-material","THE MATERIAL")}</h2><p>${t("CARBON, ORIGINAL și GRANITE. Trei finisaje distincte.","CARBON, ORIGINAL and GRANITE. Three distinct finishes.")}</p></article><article><h2>${copy("editorial-craft","THE CRAFT")}</h2><p>${t("Explorează configurațiile și personalizarea SIGNATURE și BESPOKE.","Explore configurations and SIGNATURE and BESPOKE personalisation.")}</p></article></section>
  <section id="delivery" class="split"><article><small>${t("Livrare în România și Europa", "Delivery in Romania and Europe")}</small><h2>${shipping()}</h2><p>${t("Ridici coletul de la punctul Packeta ales, în țările disponibile în rețea.", "Collect your parcel at your chosen Packeta pickup point in supported countries.")}</p></article>
  <div id="faq">${qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
 }
@@ -250,7 +256,7 @@ function customFields(i,config){
   <p class="config-hint">${i===3?t("Alege maximum două opțiuni incluse în preț. Te contactăm pentru detalii.","Choose up to two options included in the price. We contact you for details."):t("Selectează opțiunile dorite. Te contactăm pentru ofertă și detalii.","Select the options you want. We contact you to agree the quote and details.")}</p></fieldset>`;
 }
 function previewMarkup(i,config,view="artistic"){
-  if(i===4)return `<div class="variant-stage">${bespokeSilhouette()}</div>`;
+  if(i===4&&!galleryFor(i,config))return `<div class="variant-stage">${bespokeSilhouette()}</div>`;
   const key=photoKey(ids[i],config);
   const gallery=galleryFor(i,config);
   const currentView=gallery?.[view]?view:Object.keys(gallery||{})[0]||"exterior";
@@ -273,7 +279,7 @@ function updatePreview(i,view="artistic",focus=false){
   el.innerHTML=previewMarkup(i,configurations[i],view);
   activeView=el.querySelector(".gallery-controls button[aria-pressed=true]")?.dataset.view||view;
   const img=el.querySelector(".variant-image");
-  if(img) {const fallback=()=>{const stage=img.parentElement;if(!stage)return;stage.classList.remove("has-photo");stage.querySelector(".variant-caption span").textContent=t("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");};img.addEventListener("error",fallback,{once:true});if(img.complete&&!img.naturalWidth)fallback();}
+  if(img) {const fallback=()=>{const stage=img.parentElement;if(!stage)return;stage.classList.remove("has-photo");stage.querySelector(".variant-caption span").textContent=rawT("Simulare orientativă a finisajului și capselor","Illustrative finish and snap preview");};img.addEventListener("error",fallback,{once:true});if(img.complete&&!img.naturalWidth)fallback();}
   if(focus)el.querySelector(".gallery-controls button[aria-pressed=true]")?.focus({preventScroll:true});
 }
 function bagPhoto(line){
@@ -287,12 +293,12 @@ function product(i) {
   return `<section class="split product configured-product">
    <div class="product-gallery"><div id="variant-preview">${previewMarkup(i,config)}</div>
 
-   ${productVideos[ids[i].toUpperCase()]?`<video class="product-video" controls playsinline preload="none" src="${esc(productVideos[ids[i].toUpperCase()])}"></video>`:""}
+   ${videoSrc(ids[i].toUpperCase())?`<video class="product-video" controls playsinline preload="none" src="${esc(videoSrc(ids[i].toUpperCase()))}"></video>`:""}
    </div>
    <article><a class="back" href="${url("collection")}">← ${t("Colecție","Collection")}</a><h1>SHIELD<br>${ids[i].toUpperCase()}</h1>
    ${standard?`<h3 class="configured-price">${money(prices[i])}</h3>`:`<p>${t("Personalizare integrală, realizată pe bază de ofertă individuală.","Fully personalised, made to an individual quote.")}</p>`}
    ${deliveryInfo(i,config)}
-   <p class="product-intro">${esc(pageCopy(t("ro","en"),ids[i],shop.products.find(p=>p.sku===ids[i].toUpperCase())).description)}</p>
+   <p class="product-intro">${esc(pageCopy(t("ro","en"),ids[i],shop.products.find(p=>p.sku===ids[i].toUpperCase()),shop.content?.text).description)}</p>
    <div class="configurator" data-model="${i}" aria-label="${t("Configurează portofelul","Configure your wallet")}">
    ${standard?optionGroup("construction",t("Construcție","Construction"),constructionOptions(i),config.construction,thicknessLabel)+optionGroup("finish",t("Finisaj","Surface finish"),finishes,config.finish,v=>v,i):""}
    ${optionGroup("hardware",t("Finisaj capse","Hardware finish"),hardwareFinishes,config.hardware,v=>v,i)}
@@ -332,7 +338,7 @@ if(!server)document.addEventListener("change",e=>{
   if(input.name!=="custom-option"||input.checked)metric(input.name==="custom-option"?"custom":input.name,ids[i],input.value);
   const delivery=document.querySelector(".configured-product [data-delivery-model]");if(delivery){delivery.dataset.deliveryVariant=[ids[i].toUpperCase(),c.construction,c.finish,c.hardware].join("-");refreshDeliveryText();}
   if(input.name==="finish")updatePerformance(i,c.finish);
-  if(!variantAllowed(i,c))$("#config-error").textContent=t("Această combinație este indisponibilă.","This combination is unavailable.");
+  if(!variantAllowed(i,c))$("#config-error").textContent=rawT("Această combinație este indisponibilă.","This combination is unavailable.");
 });
 function legalLinks() {
   const links = [
@@ -345,12 +351,12 @@ function legalLinks() {
     ["anpc", "ANPC"]
   ];
   return `<div class="store-legal" role="navigation" aria-label="${t("Informații legale","Legal information")}">
-    ${links.map(([key,label])=>`<a href="${legalUrl(key)}">${label}</a>`).join("")}
+    ${links.map(([key,label])=>`<a href="${legalUrl(key)}">${typeof shop.content?.text?.["legal-"+key+"-title"]?.[lang()]==="string"?copy("legal-"+key+"-title",""):label}</a>`).join("")}
     <a href="https://reclamatiisal.anpc.ro/" rel="noopener noreferrer">SAL</a>
   </div>`;
 }
 function rewardsSection(){
- return `<section id="rewards" class="rewards"><div class="rewards-intro"><h2>${t("RECOMPENSE SHIELD", "SHIELD REWARDS")}</h2></div><div class="reward-grid"><article><strong>10%</strong><h3>FEEDBACK</h3><p>${t("Împărtășește-ne experiența ta cu SHIELD, sincer, indiferent dacă este pozitivă sau negativă.","Share your honest SHIELD experience, positive or negative.")}</p></article><article><strong>25%</strong><h3>RECYCLE</h3><p>${t("Predă un portofel SHIELD vechi pentru recuperare. Te contactăm pentru a stabili predarea.","Return your old SHIELD wallet for recovery. We contact you to arrange the return.")}</p></article></div>
+ return `<section id="rewards" class="rewards"><div class="rewards-intro"><h2>${t("RECOMPENSE SHIELD", "SHIELD REWARDS")}</h2></div><div class="reward-grid"><article><strong>10%</strong><h3>${copy("reward-feedback","FEEDBACK")}</h3><p>${t("Împărtășește-ne experiența ta cu SHIELD, sincer, indiferent dacă este pozitivă sau negativă.","Share your honest SHIELD experience, positive or negative.")}</p></article><article><strong>25%</strong><h3>${copy("reward-recycle","RECYCLE")}</h3><p>${t("Predă un portofel SHIELD vechi pentru recuperare. Te contactăm pentru a stabili predarea.","Return your old SHIELD wallet for recovery. We contact you to arrange the return.")}</p></article></div>
  <form id="reward-form"><h3>${t("Solicită recompensa","Request your reward")}</h3><div class="reward-fields"><label>${t("Nume complet","Full name")}<input name="name" autocomplete="name" minlength="2" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="160" required></label><label>${t("Telefon","Phone")}<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+40 7xx xxx xxx" required></label></div>
  <fieldset><legend>${t("Alege o recompensă","Choose your reward")}</legend><label class="reward-choice"><input type="radio" name="kind" value="feedback" required> FEEDBACK · 10%</label><label class="reward-choice"><input type="radio" name="kind" value="recycle" required> RECYCLE · 25%</label></fieldset>
  <div id="reward-feedback" hidden><label>${t("Feedbackul tău","Your feedback")}<textarea name="feedback" rows="7" disabled placeholder="${t("Spune-ne ce ți-a plăcut și ce putem îmbunătăți.","Tell us what you liked and what we could improve.")}"></textarea></label></div>
@@ -363,20 +369,20 @@ function bindRewards(){
  const f=$("#reward-form");if(!f)return;
  const feedback=f.querySelector("[name=feedback]"),feedbackBox=f.querySelector("#reward-feedback"),destination=f.querySelector("#reward-destination"),locker=f.querySelector("#return-locker");
  const sync=()=>{const kind=f.querySelector("[name=kind]:checked")?.value;feedbackBox.hidden=kind!=="feedback";feedback.disabled=kind!=="feedback";feedback.required=kind==="feedback";destination.hidden=kind!=="recycle";
- if(kind==="recycle"){locker.textContent=t("Se verifică punctul de returnare…","Checking return point…");fetch("/api/rewards",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{locker.textContent=d.destination?d.destination.name+" · "+d.destination.address:t("Punctul easybox va fi comunicat după confirmarea solicitării.","The return easybox will be provided after confirmation.");}).catch(()=>{locker.textContent=t("Punctul easybox va fi comunicat după confirmarea solicitării.","The return easybox will be provided after confirmation.");});}};
+ if(kind==="recycle"){locker.textContent=rawT("Se verifică punctul de returnare…","Checking return point…");fetch("/api/rewards",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{locker.textContent=d.destination?d.destination.name+" · "+d.destination.address:t("Punctul easybox va fi comunicat după confirmarea solicitării.","The return easybox will be provided after confirmation.");}).catch(()=>{locker.textContent=rawT("Punctul easybox va fi comunicat după confirmarea solicitării.","The return easybox will be provided after confirmation.");});}};
  f.querySelectorAll("[name=kind]").forEach(r=>r.addEventListener("change",sync));sync();
  f.onsubmit=async e=>{e.preventDefault();if(!live)return;const button=f.querySelector("button"),out=f.querySelector("#reward-result"),raw=Object.fromEntries(new FormData(f));button.disabled=true;
- try{const r=await fetch("/api/rewards",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...raw,lang:t("ro","en"),privacy:raw.privacy==="on"}),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();f.reset();sync();out.textContent=t("Solicitarea a fost înregistrată. Te contactăm pentru verificare.","Request received. We will contact you to verify it.");}catch{out.textContent=t("Solicitarea nu a putut fi transmisă. Verifică datele și reîncearcă.","Could not submit. Check your details and retry.");}finally{button.disabled=false;}};
+ try{const r=await fetch("/api/rewards",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...raw,lang:t("ro","en"),privacy:raw.privacy==="on"}),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();f.reset();sync();out.textContent=rawT("Solicitarea a fost înregistrată. Te contactăm pentru verificare.","Request received. We will contact you to verify it.");}catch{out.textContent=rawT("Solicitarea nu a putut fi transmisă. Verifică datele și reîncearcă.","Could not submit. Check your details and retry.");}finally{button.disabled=false;}};
 }
 function markup(page,i){
  return     header(page) +
     "<main>" +
-    (i < 0 ? '<div class="hero">' + hero() + "</div>" : product(i)) +
+    (i < 0 ? '<div class="hero">' + hero() + "</div>"+(videoSrc("HOME")?`<section class="home-video"><video class="product-video" controls playsinline preload="none" src="${esc(videoSrc("HOME"))}"></video></section>`:"") : product(i)) +
     (i>=0?performanceSection(i):technologySection()) + collection() + compare() + (i<0?performanceSection(1):"") +
     info(i>=0&&modelVisible(2)) + rewardsSection() +
     "</main>" + legalLinks() + "<footer>" +
     '<div class="footer-brand">' + brand() + '<a class="admin-star" href="/admin/" aria-label="' + t("Administrare", "Administration") + '" title="' + t("Administrare", "Administration") + '">✦</a></div>' +
-    (shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>© Effortless Craft</span><button type="button" class="analytics-preferences" data-action="analytics-preferences">' + t("Preferințe statistici","Analytics preferences") + '</button><a href="' +
+    (shop.settings.whatsapp?`<a href="https://wa.me/${shop.settings.whatsapp.slice(1)}" target="_blank" rel="noopener">WhatsApp</a>`:"") + '<span>'+copy("footer-copyright","© Effortless Craft")+'</span><button type="button" class="analytics-preferences" data-action="analytics-preferences">' + t("Preferințe statistici","Analytics preferences") + '</button><a href="' +
     url() +
     '">↑ ' +
     t("Acasă", "Home") +
@@ -430,7 +436,7 @@ function openLockerPicker(config, form, selected, failed) {
   panel.className = "locker-overlay";
   const close = document.createElement("button");
   close.type = "button"; close.className = "locker-close";
-  close.textContent = t("Înapoi la comandă ×", "Back to checkout ×");
+  close.textContent = rawT("Înapoi la comandă ×", "Back to checkout ×");
   const host = document.createElement("div");
   host.className = "packeta-host";
   panel.append(close,host); modal.append(panel); close.focus();
@@ -456,7 +462,7 @@ function openLockerPicker(config, form, selected, failed) {
 function show(title, body) {
   closeLockerPicker();
   modal.classList.remove("photo-dialog");
-  modal.innerHTML = `<div class="dialog-brand">${logo}</div><div class="top"><h2 id="modalTitle">${title}</h2><button data-action="close" aria-label="${t("Închide", "Close")}">×</button></div>${body}`;
+  modal.innerHTML = `<div class="dialog-brand">${logo()}</div><div class="top"><h2 id="modalTitle">${title}</h2><button data-action="close" aria-label="${t("Închide", "Close")}">×</button></div>${body}`;
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
@@ -513,12 +519,12 @@ function checkout(quote) {
       if (!form.isConnected) return;
       if (!config.enabled) throw Error();
       picker.disabled = false;
-      status.textContent = t("Alege un locker sau un punct de ridicare din țările disponibile.", "Choose a locker or pickup point in an available country.");
+      status.textContent = rawT("Alege un locker sau un punct de ridicare din țările disponibile.", "Choose a locker or pickup point in an available country.");
       picker.onclick = () => openLockerPicker(config, form, locker => {
         selectedLocker = locker;
         status.textContent = locker.name + " · " + locker.address + " · " + locker.country.toUpperCase() + " · ID " + locker.id;
       }, () => { status.textContent = selectedLocker ? selectedLocker.name + " · " + selectedLocker.address : t("Harta nu a putut fi deschisă. Încearcă din nou.", "The map could not be opened. Try again."); });
-    }).catch(() => { if (form.isConnected) status.textContent = t("Harta Packeta este momentan indisponibilă.", "The Packeta map is temporarily unavailable."); });
+    }).catch(() => { if (form.isConnected) status.textContent = rawT("Harta Packeta este momentan indisponibilă.", "The Packeta map is temporarily unavailable."); });
   }
   const id = crypto.randomUUID();
   form.onsubmit = async (e) => {
@@ -530,7 +536,7 @@ function checkout(quote) {
       !/^\+[1-9]\d{6,14}$/.test(data.phone.replace(/[ ()-]/g, "").replace(/^0(?=[67]\d{8}$)/, "+40")) ||
       ["customer","email","phone"].some(k => data[k].trim().length < 2)
     ) {
-      error.textContent = t(
+      error.textContent = rawT(
         "Verifică numărul de telefon și câmpurile completate.",
         "Check your phone number and other fields.",
       );
@@ -538,7 +544,7 @@ function checkout(quote) {
     }
     if (!quote && !selectedLocker) {
       metric("pickup_error","home");
-      error.textContent = t("Alege un punct de ridicare de pe hartă.", "Select a pickup point from the map.");
+      error.textContent = rawT("Alege un punct de ridicare de pe hartă.", "Select a pickup point from the map.");
       return;
     }
     if (!live) {
@@ -584,7 +590,7 @@ function checkout(quote) {
       );
     } catch {
       metric("checkout_error","home");
-      error.textContent = t(
+      error.textContent = rawT(
         "Nu am putut confirma înregistrarea. Verifică datele și reîncearcă.",
         "Unable to confirm receipt. Check the fields and retry.",
       );
@@ -618,7 +624,7 @@ document.addEventListener("click", (e) => {
     case "share-config": {
       const n=Number(i),c=n===4?{model:"bespoke",hardware:configurations[n].hardware,custom:configurations[n].custom}:normalizeLine({...configurations[n],model:ids[n],quantity:1});
       const address=location.origin+"/"+t("ro","en")+"/"+ids[n]+(c?"?config="+encodeURIComponent(JSON.stringify(c)):"");
-      if(navigator.share){navigator.share({title:nameOf(n),url:address}).catch(e=>{if(e.name!=="AbortError")prompt(t("Copiază linkul","Copy link"),address);});}else if(navigator.clipboard){navigator.clipboard.writeText(address).then(()=>{button.textContent=t("Link copiat","Link copied");}).catch(()=>prompt(t("Copiază linkul","Copy link"),address));}else prompt(t("Copiază linkul","Copy link"),address);
+      if(navigator.share){navigator.share({title:nameOf(n),url:address}).catch(e=>{if(e.name!=="AbortError")prompt(t("Copiază linkul","Copy link"),address);});}else if(navigator.clipboard){navigator.clipboard.writeText(address).then(()=>{button.textContent=rawT("Link copiat","Link copied");}).catch(()=>prompt(t("Copiază linkul","Copy link"),address));}else prompt(t("Copiază linkul","Copy link"),address);
       break;
     }
     case "preview-scroll":
@@ -627,10 +633,10 @@ document.addEventListener("click", (e) => {
     case "add": {
       const n=Number(i),config=configurations[n];
       if(!config||n>3)break;
-      if(!variantAllowed(n,config)){ $("#config-error").textContent=t("Această configurație este indisponibilă.","This configuration is unavailable.");return;}
+      if(!variantAllowed(n,config)){ $("#config-error").textContent=rawT("Această configurație este indisponibilă.","This configuration is unavailable.");return;}
       const line=normalizeLine({...config,model:ids[n],quantity:1});
-      if(!line){$("#config-error").textContent=t("Verifică opțiunile selectate.","Check the selected options.");break;}
-      if(bag.filter(x=>x.model===line.model).reduce((sum,x)=>sum+x.quantity,0)>=10){$("#config-error").textContent=t("Maximum 10 bucăți per model.","Maximum 10 items per model.");break;}
+      if(!line){$("#config-error").textContent=rawT("Verifică opțiunile selectate.","Check the selected options.");break;}
+      if(bag.filter(x=>x.model===line.model).reduce((sum,x)=>sum+x.quantity,0)>=10){$("#config-error").textContent=rawT("Maximum 10 bucăți per model.","Maximum 10 items per model.");break;}
       const existing=bag.find(x=>lineKey(x)===lineKey(line));
       if(existing)existing.quantity++;else bag.push(line);
       metric("add",ids[n]);persist();viewBag();break;
@@ -648,7 +654,7 @@ document.addEventListener("click", (e) => {
     case "discount": {
       const field=modal.querySelector("#discount-code"),status=modal.querySelector("#discount-status"),code=field.value.trim().toUpperCase();
       if(!code){discountCode="";discountPercent=0;viewBag();break;}
-      fetch("/api/discount?code="+encodeURIComponent(code)).then(async r=>{if(!r.ok)throw Error();const d=await r.json();discountCode=code;discountPercent=d.percent;viewBag();}).catch(()=>status.textContent=t("Cod nevalid.","Invalid code."));break;
+      fetch("/api/discount?code="+encodeURIComponent(code)).then(async r=>{if(!r.ok)throw Error();const d=await r.json();discountCode=code;discountPercent=d.percent;viewBag();}).catch(()=>status.textContent=rawT("Cod nevalid.","Invalid code."));break;
     }
     case "checkout":
     case "quote":
@@ -672,7 +678,7 @@ document.addEventListener("touchend",e=>{if(!swipe)return;const dx=e.changedTouc
 render();
 metric=setupMetrics({language:t("ro","en"),model:direct?.[2]||"home",privacy:legalUrl("privacy")});
 if(!$("#store-data")){refreshDelivery();loadShop();}
-fetch("/api/studio/videos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.videos){productVideos=Object.fromEntries(d.videos.map(v=>[v.sku,v.url]));if(Object.keys(productVideos).length&&!modal.open){const gallery=$(".product-gallery"),src=direct&&productVideos[direct[2].toUpperCase()];if(gallery&&src&&!gallery.querySelector("video")){const video=document.createElement("video");video.className="product-video";video.controls=true;video.playsInline=true;video.preload="none";video.src=src;gallery.append(video);}}}}).catch(()=>{});
+fetch("/api/studio/videos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.videos){productVideos=Object.fromEntries(d.videos.map(v=>[v.sku,v.url]));if(Object.keys(productVideos).length&&!modal.open){const gallery=$(".product-gallery"),src=direct&&videoSrc(direct[2].toUpperCase());if(gallery&&src&&!gallery.querySelector("video")){const video=document.createElement("video");video.className="product-video";video.controls=true;video.playsInline=true;video.preload="none";video.src=src;gallery.append(video);}}}}).catch(()=>{});
 window.addEventListener("focus",refreshDelivery);
 window.addEventListener("pageshow",e=>{if(e.persisted)loadShop();});
 if (location.protocol !== "file:")
