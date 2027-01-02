@@ -1,6 +1,6 @@
 // Administrative alerts only. No customer/patient data, arbitrary recipients or external API.
 const sites={
- shield:{name:'EFFORTLESS CRAFT SHIELD',url:'https://effortless-craft-shield.badeateodoradrian.workers.dev/admin/',events:{order:'Comandă nouă',quote:'Cerere BESPOKE nouă',withdrawal:'Cerere de retur nouă',feedback:'Cerere de recompensă – feedback',recycle:'Cerere de recompensă – reciclare',test:'Test notificare'}},
+ shield:{name:'EFFORTLESS CRAFT SHIELD',url:'https://effortless-craft-shield.badeateodoradrian.workers.dev/admin/',events:{order:'Comandă nouă',quote:'Cerere BESPOKE nouă',withdrawal:'Cerere de retur nouă',service:'Cerere de service nouă',feedback:'Cerere de recompensă – feedback',recycle:'Cerere de recompensă – reciclare',test:'Test notificare'}},
  dent:{name:'EFFORTLESS DENT',url:'https://effortless-dent.academiadentara.workers.dev/admin/',events:{appointment:'Programare nouă',cancellation:'Programare anulată',test:'Test notificare'}}
 };
 const validEmail=value=>typeof value==='string'&&value.length<=254&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value);
@@ -39,3 +39,4 @@ export function emailPage(site){
  const name=sites[site].name;
  return '<!doctype html><html lang="ro" data-theme="'+(site==='shield'?'gold':'green')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Notificări e-mail | '+name+'</title><link rel="stylesheet" href="/resource-monitor.css?v=1"><script src="/email-alerts.js?v=1" defer></script></head><body><header><a href="/admin/">← Administrare</a><strong>'+name+'</strong></header><main><h1>Notificări e-mail</h1><p>Cloudflare Email · alerte administrative</p><div class="info"><p id="email-status" role="status">Se verifică configurația…</p><ul id="email-events"></ul><button id="email-test" type="button" disabled>Trimite e-mail de test</button><p id="email-result" role="status"></p></div><p>Notificările conțin doar tipul evenimentului și linkul către admin. Comunicarea cu clienții rămâne manuală prin WhatsApp.</p></main></body></html>';
 }
+

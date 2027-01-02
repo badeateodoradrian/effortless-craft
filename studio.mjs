@@ -1,3 +1,5 @@
+import {ensureOrderNumbers,numberSql} from "./order-number.mjs";
+import {ensureRequests,receiveRequest} from "./service-requests.mjs";
 import {docsAdmin,syncDocuments} from "./documents.mjs";
 import {packetaAdmin} from "./packeta-ledger.mjs";
 import {reviewAdmin} from "./reviews.mjs";
@@ -53,38 +55,42 @@ export async function studioAdmin(req,db,body,env){
    return r?photoReply(r.data):json({},404);
   }
   if(a==="overview"){
+   await ensureOrderNumbers(db);await ensureRequests(db);
    const days=[7,30,90,365].includes(+u.searchParams.get("days"))?+u.searchParams.get("days"):30;
    const page=Math.max(0,Math.min(100000,parseInt(u.searchParams.get("page")||"0",10)||0));
-   const filter=(u.searchParams.get("q")||"").slice(0,160).toLowerCase();
-   const search="WHERE instr(lower(customer||' '||email||' '||phone||' '||awb||' '||id||' '||details),?)>0 OR ?=''";
+   const filter=(u.searchParams.get("q")||"").replace(/^#/,"").slice(0,160).toLowerCase();
+   const search=`WHERE instr(lower(customer||' '||email||' '||phone||' '||awb||' '||id||' '||details||' '||COALESCE(${numberSql},'')),?)>0 OR ?=''`;
    const [orders,jobs,materials,recipes,history,withdrawals,settings,videos,stats]=await Promise.all([
-    list(db,"SELECT * FROM orders "+search+" ORDER BY created_at DESC,id LIMIT 50 OFFSET ?",filter,filter,page*50),
+    list(db,`SELECT orders.*, ${numberSql} AS orderNumber FROM orders `+search+" ORDER BY created_at DESC,id LIMIT 50 OFFSET ?",filter,filter,page*50),
     list(db,"SELECT j.*, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='qc') AS qc_photo, EXISTS(SELECT 1 FROM studio_job_images i WHERE i.job_id=j.id AND i.kind='design') AS design_photo FROM studio_jobs j WHERE j.id IN (SELECT id FROM orders "+search+" ORDER BY created_at DESC,id LIMIT 50 OFFSET ?)",filter,filter,page*50),
     list(db,"SELECT * FROM studio_materials ORDER BY name"),
     list(db,"SELECT * FROM studio_recipes"),
     list(db,"SELECT * FROM studio_audit ORDER BY id DESC LIMIT 100"),
-    list(db,"SELECT * FROM studio_withdrawals ORDER BY created DESC LIMIT 500"),
+    list(db,"SELECT w.*, (SELECT '888'||CASE WHEN seq=1 THEN '' ELSE CAST(seq-1 AS TEXT) END FROM order_numbers WHERE order_id=w.order_id) AS orderNumber FROM studio_withdrawals w ORDER BY created DESC LIMIT 500"),
     first(db,"SELECT config FROM studio_settings WHERE id=1"),
     list(db,"SELECT * FROM studio_videos"),
     first(db,`SELECT COUNT(*) count, SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) fresh, SUM(CASE WHEN status IN('confirmed','packing') THEN 1 ELSE 0 END) work, SUM(CASE WHEN status='shipped' THEN 1 ELSE 0 END) shipped, SUM(CASE WHEN status='returned' THEN 1 ELSE 0 END) returned, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') THEN total_ron ELSE 0 END),0) value, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='remitted' THEN total_ron ELSE 0 END),0) remitted, COALESCE(SUM(CASE WHEN kind='order' AND cod_status='collected' THEN total_ron ELSE 0 END),0) collected, COALESCE(SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND working_cost IS NOT NULL THEN total_ron-working_cost ELSE 0 END),0) margin, SUM(CASE WHEN kind='order' AND status NOT IN('cancelled','returned') AND working_cost IS NULL THEN 1 ELSE 0 END) missing_cost FROM (SELECT o.*,COALESCE(NULLIF((SELECT SUM(CAST(value AS REAL)) FROM json_each(j.config,'$.costs')),0),json_extract(o.details,'$.cost')) AS working_cost FROM orders o LEFT JOIN studio_jobs j ON o.id=j.id) WHERE created_at>=datetime('now',?)`,"-"+days+" days")
    ]);
    const sales=await first(db,"SELECT paused FROM studio_sales WHERE id=1");
-   return json({workflow:await workflowOverview(db),sales:{cloudflareEnabled:env?.ORDERS_ENABLED==="true",paused:!!sales?.paused},orders,jobs:jobs.map(decode),materials,recipes:recipes.map(decode),history,withdrawals,settings:JSON.parse(settings?.config||"{}"),videos,stats,page,days});
+   return json({workflow:await workflowOverview(db),sales:{cloudflareEnabled:env?.ORDERS_ENABLED==="true",paused:!!sales?.paused},orders,jobs:jobs.map(decode),materials,recipes:recipes.map(decode),history,withdrawals,requests:await list(db,"SELECT * FROM customer_requests ORDER BY created DESC LIMIT 500"),settings:JSON.parse(settings?.config||"{}"),videos,stats,page,days});
   }
   if(a==="export"){
    const table=u.searchParams.get("table");
-   const allowed=["studio_documents","studio_document_templates","studio_manual_documents","site_text","site_media","site_media_chunks","packeta_ledger","packeta_voids","studio_reviews",...workflowTables,"orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination","whatsapp_templates","whatsapp_notifications"];
+   const allowed=["studio_documents","studio_document_templates","studio_manual_documents","site_text","site_media","site_media_chunks","packeta_ledger","packeta_voids","studio_reviews",...workflowTables,"orders","products","product_availability","shop_products","shop_variants","shop_variant_modes","shop_photos","shop_settings","shop_discounts","shop_certificates","shop_stock_applied","studio_jobs","studio_job_images","studio_materials","studio_recipes","studio_passports","studio_profiles","studio_profile_controls","studio_audit","studio_withdrawals","customer_requests","order_numbers","studio_settings","studio_sales","studio_videos","reward_requests","reward_feedback","reward_destination","whatsapp_templates","whatsapp_notifications"];
    if(!allowed.includes(table))return fail();
    const offset=Math.max(0,Math.min(1000000,parseInt(u.searchParams.get("offset")||"0",10)||0));
    const limit=["shop_photos","studio_job_images","reward_feedback","site_media_chunks"].includes(table)?1:20;
-   try{const exists=await first(db,"SELECT name FROM sqlite_master WHERE type='table' AND name=?",table);if(!exists)return json({table,offset,limit,rows:[]});return json({table,offset,limit,rows:await list(db,"SELECT * FROM "+table+" ORDER BY rowid LIMIT ? OFFSET ?",limit,offset)});}catch{return json({error:"unavailable"},503);}
+   try{const exists=await first(db,"SELECT name FROM sqlite_master WHERE type='table' AND name=?",table);if(!exists)return json({table,offset,limit,rows:[]});if(table==="orders"&&u.searchParams.get("display")==="1")await ensureOrderNumbers(db);return json({table,offset,limit,rows:await list(db,table==="orders"&&u.searchParams.get("display")==="1"?`SELECT orders.*, ${numberSql} AS orderNumber FROM orders ORDER BY rowid LIMIT ? OFFSET ?`:"SELECT * FROM "+table+" ORDER BY rowid LIMIT ? OFFSET ?",limit,offset)});}catch{return json({error:"unavailable"},503);}
   }
   return json({},404);
  }
  if(req.method!=="POST")return json({},405);
  const d=await body(req,a==="image"?720000:40000);if(!d||typeof d!=="object")return fail();
  let target="";
- if(a==="job"){
+ if(a==="customer-request"){
+  await ensureRequests(db);if(!uuid(d.id)||!["new","processing","resolved"].includes(d.status))return fail();
+  const r=await run(db,"UPDATE customer_requests SET status=? WHERE id=?",d.status,d.id);return json({ok:!!r.meta.changes},r.meta.changes?200:404);
+ }else if(a==="job"){
   if(!uuid(d.id)||!stages.includes(d.stage)||!await first(db,"SELECT id FROM orders WHERE id=?",d.id)||!str(d.lot,160)||!str(d.notes,2000)||!str(d.design,2000)||typeof d.qc!=="boolean"||(d.rotateLinks!==undefined&&typeof d.rotateLinks!=="boolean")||!d.costs||costs.some(k=>!number(d.costs[k])))return fail();
   const cfg={lot:d.lot,notes:d.notes,design:d.design,qc:d.qc,costs:Object.fromEntries(costs.map(k=>[k,d.costs[k]]))};
   await run(db,"INSERT INTO studio_jobs(id,stage,config,tracking,approval) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET stage=excluded.stage,decision=CASE WHEN json_extract(studio_jobs.config,'$.design')<>json_extract(excluded.config,'$.design') THEN 'pending' ELSE studio_jobs.decision END,config=excluded.config,tracking=CASE WHEN ?=1 THEN excluded.tracking ELSE studio_jobs.tracking END,approval=CASE WHEN ?=1 THEN excluded.approval ELSE studio_jobs.approval END,updated=CURRENT_TIMESTAMP",d.id,d.stage,JSON.stringify(cfg),random(),random(),+!!d.rotateLinks,+!!d.rotateLinks);target=d.id;
@@ -128,6 +134,7 @@ export async function studioPublic(req,db,readBody,notify=async()=>{}){
  const u=new URL(req.url),type=u.pathname.split("/").pop();
  if(["passport","profile","edit"].includes(type))return json({},404);
  if(!db)return json({},503);
+ if(type==="request")return receiveRequest(req,db,readBody,notify);
  if(type==="videos"&&req.method==="GET"){try{return json({videos:await list(db,"SELECT sku,url FROM studio_videos WHERE url<>''")});}catch{return json({videos:[]});}}
  if(type==="seller"&&req.method==="GET"){try{const r=await first(db,"SELECT config FROM studio_settings WHERE id=1");return json(JSON.parse(r?.config||"{}"));}catch{return json({});}}
  const key=u.searchParams.get("key");if(!token(key))return json({},404);
@@ -158,3 +165,4 @@ export async function salesLive(env){
  if(!env.DB||env.ORDERS_ENABLED!=="true")return false;
  try{const row=await first(env.DB,"SELECT paused FROM studio_sales WHERE id=1");return !row?.paused;}catch(e){return String(e).includes("no such table");} // legacy database before first Studio access
 }
+

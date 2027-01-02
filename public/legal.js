@@ -28,7 +28,7 @@ const content = {
     ["Statistici opționale","Cu acordul tău, magazinul înregistrează vizualizări, categoria sursei de trafic, țara aproximativă, limba și selecțiile de produs, în totaluri zilnice. Nu stocăm IP, identificatori de vizitator, URL-uri complete sau date din formulare în această evidență. Alegerea este memorată local și poate fi schimbată din Preferințe statistici în subsolul magazinului. Rapoartele acoperă maximum 365 de zile; înregistrările mai vechi sunt eliminate la consultarea statisticilor."],
     ["Stocare în browser","Coșul utilizează sessionStorage pentru cantități, pe durata sesiunii. Widgetul Packeta poate utiliza propriile tehnologii atunci când este deschis. Nu sunt implementate aici cookie-uri proprii pentru publicitate sau analiză de marketing. Politica Packeta este disponibilă pe <a href='https://www.packeta.com/' rel='noopener noreferrer'>site-ul furnizorului</a>."],
     ["Drepturile dumneavoastră","În condițiile GDPR, puteți solicita accesul, rectificarea, ștergerea, restricționarea, portabilitatea și vă puteți opune prelucrărilor bazate pe interes legitim. Dacă se utilizează consimțământul pentru un scop opțional, acesta poate fi retras oricând. Furnizarea datelor necesare comenzii este necesară pentru executarea contractului. Puteți depune o plângere la <a href='https://www.dataprotection.ro/' rel='noopener noreferrer'>ANSPDCP</a>. Nu sunt prevăzute decizii exclusiv automatizate cu efect juridic în fluxul actual."],
-    ["Formularul de retur","Formularul imprimabil de pe site păstrează datele introduse doar în pagina deschisă și permite tipărirea sau salvarea locală ca PDF. Formularul imprimabil nu transmite datele magazinului."]
+    ["Formularul de retur și service","Solicitările online, inclusiv datele de contact și punctul de predare ales, sunt transmise magazinului pentru soluționarea cererii."]
   ],
   delivery:[
     ["Plată ramburs","Achitați produsele la ridicarea coletului, prin modalitățile acceptate de punctul ales. Nu efectuăm plăți online prin formularul nostru. Verificăm dacă rambursul este disponibil pentru destinația selectată înainte să confirmăm comanda. Pentru BESPOKE, condițiile de plată sunt precizate în oferta individuală."],
@@ -81,7 +81,7 @@ const english = {
     ["Optional analytics","With your permission, the store counts page views, traffic source category, approximate country, language and product selections in daily totals. No IP addresses, visitor identifiers, full URLs or form information are stored in this record. Your choice is saved locally and can be changed through Analytics preferences in the store footer. Aggregate reports cover up to 365 days; older records are removed when the report is accessed."],
     ["Browser storage","The shopping bag uses sessionStorage for quantities during the session. The Packeta widget may use its own technologies when opened. No first-party advertising or marketing analytics cookies are implemented here. Packeta's policy can be found on <a href='https://www.packeta.com/'>its website</a>."],
     ["Your rights","Subject to GDPR, you may request access, rectification, erasure, restriction and portability and object to processing based on legitimate interests. Where consent is used for an optional purpose, it may be withdrawn at any time. Data necessary for orders is required for contract performance. You may complain to <a href='https://www.dataprotection.ro/'>ANSPDCP</a>. The current flow does not provide for solely automated decisions with legal effect."],
-    ["Return form","The printable form keeps entered details in the open page and allows printing or saving locally as PDF. The printable form does not send this information to the store."]
+    ["Return form","Online return and service requests, including contact details and the selected pickup point, are submitted to the store for handling."]
   ],
   delivery:[
     ["Pay on collection","Pay for your products when you collect your parcel using the payment methods accepted by the selected point. We do not process online payments through our form. We check availability of payment on collection for the selected destination before accepting your order. For BESPOKE, payment terms are specified in the individual quote."],
@@ -117,23 +117,8 @@ const english = {
 function returnForm(en) {
   const ft=(i,ro,eng)=>legalEsc(legalValue("legal-form-field-"+i,en?"en":"ro",en?eng:ro));
   const field=(label,kind="text",wide=false)=>'<label'+(wide?' class="wide"':'')+'>'+label+'<input type="'+kind+'" maxlength="200" autocomplete="off"></label>';
-  return `<p>${ft(0,"Model de declarație de retragere, conform anexei la OUG nr. 34/2014. Completați doar dacă doriți retragerea din contract.","Model withdrawal declaration under the annex to Emergency Ordinance 34/2014. Complete only if you wish to withdraw from the contract.")}</p>
-  <p>${ft(1,"La retragerea voluntară, costul direct al transportului de retur revine clientului, în condițiile legii. Livrarea standard inițială gratuită nu se taxează retroactiv. Pentru o neconformitate consultați pagina de garanție.","For voluntary withdrawal, the customer bears the direct return shipping cost subject to applicable law. Free initial standard delivery is not charged retrospectively. For non-conforming goods, see the guarantee policy.")}</p>
-  <p>${ft(2,"Către: EFFORTLESS CRAFT — utilizați datele de contact indicate în informațiile contractuale.","To: EFFORTLESS CRAFT — use the contact details provided in the contractual information.")}</p>
-  <p>${ft(3,"Vă informez prin prezenta că doresc să mă retrag din contractul privind vânzarea următoarelor produse.","I hereby notify you that I wish to withdraw from my contract for the sale of the following goods.")}</p>
-  <div class="return-fields">
-  ${field(ft(4,"Nume complet","Full name"),"text",true)}
-  ${field(ft(5,"Adresa consumatorului","Consumer address"),"text",true)}
-  ${field("Email","email")}
-  ${field(ft(6,"Referința comenzii (dacă este disponibilă)","Order reference (if available)"))}
-  <label class="wide">${ft(7,"Produse și cantități","Products and quantities")}<textarea maxlength="500"></textarea></label>
-  ${field(ft(8,"Data comenzii","Order date"),"date")}
-  ${field(ft(9,"Data primirii","Date received"),"date")}
-  ${field(ft(10,"Data declarației","Declaration date"),"date")}
-  ${field(ft(11,"Semnătura (doar pentru formular pe hârtie)","Signature (paper form only)"))}
-  </div>
-  <div class="print-fields" id="print-fields"></div><button type="button" class="legal-print" id="print-return">${ft(12,"Tipărește / Salvează PDF","Print / Save PDF")}</button>
-  <p class="legal-return-note">${ft(13,"Formularul poate fi tipărit sau salvat ca PDF. Pentru a comunica retragerea, transmiteți formularul completat printr-un canal de contact indicat în informațiile contractuale. Nu introduceți date bancare.","The form can be printed or saved as PDF. To notify withdrawal, send the completed form through a contact channel specified in the contractual information. Do not enter bank details.")}</p>`;
+  return `<p>${en?"Submit your withdrawal or service request online.":"Trimite online solicitarea de retur sau service."}</p><p><a class="legal-print" href="/studio?lang=${en?"en":"ro"}#return">${en?"Formular de retur / Return form":"Formular de retur"}</a></p><p><a class="legal-print" href="/studio?lang=${en?"en":"ro"}#service">${en?"Service and guarantee":"Formular service și garanție"}</a></p>`;
+
 }
 let legalOverrides={text:{},media:{}};
 const legalEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -163,7 +148,7 @@ function render(){
   const policyLink=page==="warranty"?`<p class="guarantee-policy-link"><a href="#/${l}/notice">${en?"Your legal guarantee rights":"Drepturile privind garanția legală"}</a></p>`:"";
   const sections=page==="notice"?notice:page==="form"?returnForm(en):(en?english:content)[page].map(([h,p],index)=>`<h2>${legalEsc(legalValue("legal-"+page+"-"+index+"-heading",l,h))}</h2><p>${legalParagraph(page,index,l,p)}</p>`).join("")+policyLink;
    document.getElementById("legal-content").innerHTML=`<h1>${title}</h1>${sections}`;
-  if(page==="form")document.getElementById("print-return").addEventListener("click",()=>{
+  if(page==="form")document.getElementById("print-return")?.addEventListener("click",()=>{
     const target=document.getElementById("print-fields");
     target.replaceChildren(...Array.from(document.querySelectorAll(".return-fields label"),label=>{
       const row=document.createElement("p");
@@ -192,13 +177,14 @@ function showSeller(){
 }
 function showStudioNotice(){
  const el=document.getElementById("legal-content");if(!el)return;const page=location.hash.split("/")[2]||"terms",en=document.documentElement.lang==="en";
- if(!["privacy","returns","form"].includes(page))return;
+ if(!["privacy","returns","form","warranty"].includes(page))return;
  const section=document.createElement("section"),h=document.createElement("h2"),p=document.createElement("p");
  h.textContent=page==="privacy"?(en?"Studio and private documents":"Studio și documente private"):(en?"Online withdrawal notice":"Notificare online de retragere");
  p.textContent=page==="privacy"?(en?"Withdrawal and design approval links are private access links; anyone who has the link can open its limited contents. Production records and quality photographs are kept privately in the administration panel. Contact links for email and WhatsApp open the relevant communication service when selected.":"Linkurile de notificare a retragerii și de aprobare a designului sunt linkuri private de acces; oricine le deține poate deschide conținutul lor limitat. Fișele de producție și fotografiile de control sunt păstrate privat în panoul de administrare. Linkurile email și WhatsApp deschid serviciul de comunicare respectiv la selectare."):(en?"If you received a private withdrawal link, you can submit a withdrawal notice there and download the receipt. Alternatively, use the printable form or contact the seller.":"Dacă ați primit linkul privat de retragere, puteți transmite notificarea de retragere din acea pagină și descărca dovada primirii. Alternativ, utilizați formularul imprimabil sau contactați vânzătorul.");
- section.append(h,p);el.append(section);
+ if(page!=="privacy"){h.textContent=en?"Online requests":"Solicitări online";p.textContent=en?"Submit your request; shipping instructions will follow.":"Trimite solicitarea; vei primi ulterior instrucțiunile de expediere.";const a=document.createElement("a");a.href="/studio?lang="+(en?"en":"ro")+(page==="warranty"?"#service":"#return");a.textContent=page==="warranty"?(en?"Service form":"Formular service"):(en?"Return form":"Formular de retur");section.append(h,p,a);}else section.append(h,p);el.append(section);
 }
 window.addEventListener("hashchange",()=>{showSeller();showStudioNotice();});showStudioNotice();
 fetch("/api/studio/seller",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{sellerDetails=d;showSeller();}).catch(()=>{});
 
 fetch("/api/site-content",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!d)return;legalOverrides=d;if(d.media?.logo){const img=document.querySelector(".brand-logo");if(img)img.src="/api/site-media?slot=logo&v="+encodeURIComponent(d.media.logo.version);}if(location.hash.split("/")[2]!=="form"||![...document.querySelectorAll(".return-fields input,.return-fields textarea")].some(e=>e.value)){render();showSeller();showStudioNotice();}}).catch(()=>{});
+

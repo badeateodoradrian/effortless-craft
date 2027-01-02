@@ -125,7 +125,7 @@ function dispatchText(o) {
     d.lockerSource === "packeta" ? "Packeta · " + (d.lockerVerified ? "validat la comandă" : "verifică înainte de expediere") : "Locație istorică · verifică înainte de expediere",
     d.lockerCodVerified === false ? "ATENȚIE: plata ramburs necesită confirmare manuală înainte de expediere" : "",
     "Ramburs: " + money(o.total_ron),
-    d.gift?"Ambalaj cadou solicitat":"",d.giftMessage?"Mesaj cadou: "+d.giftMessage:"",d.observations?"Observații client: "+d.observations:"",d.discount?"Reducere: "+money(d.discount):"",d.cost!=null?"Marjă brută estimată: "+money(o.total_ron-d.cost):"",
+    d.gift?"Ambalaj cadou solicitat":"",d.giftMessage?"Mesaj cadou: "+d.giftMessage:"",d.observations?"Observații client: "+d.observations:"",d.nfcInstructions?"Conținut NFC: "+d.nfcInstructions:"",d.discount?"Reducere: "+money(d.discount):"",d.cost!=null?"Marjă brută estimată: "+money(o.total_ron-d.cost):"",
     ...(d.items || []).map((x) => [
       `SHIELD ${x.model} × ${x.quantity}`,
       (x.construction==="SLIM"?"FLEX":x.construction==="SOLID"?"RIGID":x.construction),x.finish,x.hardware,x.technology,
@@ -137,7 +137,7 @@ function dispatchText(o) {
 }
 function orderControls(o) {
  const d=details(o);
- return `<div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · ${esc(o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? [d.message,d.hardware?"Capse: "+d.hardware:"",...(Array.isArray(d.custom)?d.custom.map(c=>c.option+(c.detail?": "+c.detail:"")):[])].filter(Boolean).join("\n") : dispatchText(o))}</p><form data-order="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Ramburs<select name="cod_status">${options(cod, o.cod_status)}</select></label><label>AWB<input name="awb" value="${esc(o.awb)}" maxlength="80"></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele Packeta</button>' : ""}</div><p role="status"></p></form>${window.ShieldWhatsApp.section(o)}`;
+ return `<div class="row"><h3>${esc(o.customer)}</h3><span class="label">${esc(statuses[o.status] || o.status)} · ${o.kind === "quote" ? "Ofertă" : money(o.total_ron)}</span></div><p class="small">${esc(o.created_at)} · Comanda #${esc(o.orderNumber||o.id)}</p><p>${esc(o.email)} · ${esc(o.phone)}</p><p class="orderinfo">${esc(o.kind === "quote" ? [d.message,d.hardware?"Capse: "+d.hardware:"",...(Array.isArray(d.custom)?d.custom.map(c=>c.option+(c.detail?": "+c.detail:"")):[])].filter(Boolean).join("\n") : dispatchText(o))}</p><form data-order="${esc(o.id)}"><div class="fields"><label>Stare<select name="status">${options(statuses, o.status)}</select></label><label>Notițe interne<input name="notes" value="${esc(o.notes)}" maxlength="2000"></label></div><div class="actions"><button class="primary">Salvează</button>${o.kind === "order" ? '<button type="button" class="copy">Copiază datele Packeta</button>' : ""}</div><p role="status"></p></form>${window.ShieldWhatsApp.section(o)}`;
 }
 function bindOrders(container,orders,reload){
  window.ShieldWhatsApp.bindOrders(container,orders);
@@ -180,16 +180,16 @@ async function resizePhoto(file){
  try{const canvas=document.createElement("canvas"),ratio=Math.min(1,1100/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);let result=canvas.toDataURL("image/webp",.82);if(result.length>700000)result=canvas.toDataURL("image/webp",.62);if(!result.startsWith("data:image/webp;base64,")||result.length>700000)throw Error("invalid");return result.split(",")[1];}finally{bitmap.close();}
 }
 async function exportCsv(){
- const orders=[];try{for(let offset=0;;offset+=20){const chunk=await api("studio/export?table=orders&offset="+offset);orders.push(...chunk.rows);if(chunk.rows.length<20)break;}}catch(e){alert(message(e));return;}
+ const orders=[];try{for(let offset=0;;offset+=20){const chunk=await api("studio/export?table=orders&display=1&offset="+offset);orders.push(...chunk.rows);if(chunk.rows.length<20)break;}}catch(e){alert(message(e));return;}
  const cell=v=>{let s=String(v??"");if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
- const rows=[["ID","Dată","Client","Email","Telefon","Stare","Total RON","Cost","Marjă brută estimată","AWB","Configurație"],...orders.map(o=>{const d=details(o);return [o.id,o.created_at,o.customer,o.email,o.phone,statuses[o.status],o.total_ron,d.cost,d.cost==null?"":o.total_ron-d.cost,o.awb,dispatchText(o)];})];
+ const rows=[["Comanda","Dată","Client","Email","Telefon","Stare","Total RON","Cost","Marjă brută estimată","AWB","Configurație"],...orders.map(o=>{const d=details(o);return [o.orderNumber||o.id,o.created_at,o.customer,o.email,o.phone,statuses[o.status],o.total_ron,d.cost,d.cost==null?"":o.total_ron-d.cost,o.awb,dispatchText(o)];})];
  const href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=href;a.download="shield-comenzi.csv";a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
 }
 function customers() {
   return `<h2>Clienți</h2><div class="list">${data.customers.length ? data.customers.map((c) => `<article><h3>${esc(c.customer)}</h3><p>${esc(c.email)} · ${esc(c.phone)}</p><span class="label">${esc(c.requests)} solicitări</span><button data-client-orders="${esc(c.email)}">Vezi comenzile</button></article>`).join("") : "<article>Nu există clienți înregistrați.</article>"}</div>`;
 }
 function shipping() {
-  return `<h2>Expedieri Packeta</h2><article><span class="label">Expediere manuală</span><h3>Pregătește coletul</h3><p>Copiază datele comenzii, ID-ul punctului, transportatorul și rambursul. Creează expedierea manual în contul Packeta, apoi salvează AWB-ul în comandă.</p><a href="https://client.packeta.com/" target="_blank" rel="noopener noreferrer">Deschide contul Packeta</a><p>Nu se generează AWB automat și nu se transmite nicio cerere de expediere.</p><button data-tab="cash">Contabilitate, export și import Packeta</button></article>`;
+  return `<h2>Expedieri Packeta</h2><article><span class="label">Expediere manuală</span><h3>Pregătește coletul</h3><p>Copiază datele comenzii, ID-ul punctului, transportatorul și rambursul. Creează expedierea manual în contul Packeta, apoi actualizează starea comenzii.</p><a href="https://client.packeta.com/" target="_blank" rel="noopener noreferrer">Deschide contul Packeta</a><p>Nu se generează AWB automat și nu se transmite nicio cerere de expediere.</p><button data-tab="cash">Contabilitate, export și import Packeta</button></article>`;
 }
 async function loadRewards(){
  const panel=root.querySelector("#reward-panel");if(!panel)return;
@@ -203,7 +203,6 @@ async function loadRewards(){
 const navGroups=[
  ["Activitate", [["dashboard","Panou general"],["analytics","Analytics"],["orders","Comenzi & atelier"],["customers","Clienți"],["shipping","Expedieri"],["cash","Contabilitate Packeta"],["documents","Documente & certificate"],["withdrawals","Retururi"],["service","Garanții & reparații"]]],
  ["Magazin", [["content","Editor site"],["products","Produse & stocuri"],["media","Fotografii & video"],["rewards","Recompense & reduceri"],["reviews","Recenzii verificate"]]],
- ["Atelier", [["materials","Materiale & rețete"]]],
  ["Sistem", [["settings","Setări & backup"],["audit","Istoric"]]]
 ];
 const studioTabs={documents:"documents",cash:"packeta",service:"service",reviews:"reviews",dashboard:"dashboard",analytics:"analytics",orders:"atelier",materials:"materials",media:"video",withdrawals:"withdrawals",settings:"settings",audit:"audit"};

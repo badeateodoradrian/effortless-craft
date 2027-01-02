@@ -304,8 +304,8 @@ function product(i) {
    ${optionGroup("hardware",t("Finisaj capse","Hardware finish"),hardwareFinishes,config.hardware,v=>v,i)}
    ${techOptions(i).length?optionGroup("technology",t("Tehnologie · o singură opțiune","Technology · choose one"),techOptions(i),config.technology,technologyLabel):""}
    ${i>=3?customFields(i,config):""}
-   <p id="config-summary" class="config-summary" aria-live="polite">${esc(configurationSummary(config))}</p><p class="config-hint"><button type="button" class="view-preview" data-action="preview-scroll">${t("Vezi previzualizarea","View preview")} ↑</button></p>
-   <p class="config-hint"><button type="button" class="view-preview" data-action="share-config" data-i="${i}">${t("Distribuie configurația","Share configuration")} ↗</button></p><p class="config-error" id="config-error" role="alert">${variantAllowed(i,config)?"":t("Această combinație este indisponibilă.","This combination is unavailable.")}</p>
+   <p id="config-summary" class="config-summary" aria-live="polite">${esc(configurationSummary(config))}</p>
+   <p class="config-error" id="config-error" role="alert">${variantAllowed(i,config)?"":t("Această combinație este indisponibilă.","This combination is unavailable.")}</p>
    </div>
    ${standard?`<button class="cta" data-action="add" data-i="${i}">${t("Comandă","Order now")}${arrow}</button>${benefits()}`:`<button class="cta" data-action="quote" data-i="4">${money(null)}${arrow}</button>`}
    ${specs(i)}<section id="verified-reviews" hidden></section><div class="mobile-buy"><strong>${money(prices[i])}</strong><button class="cta" data-action="${standard?"add":"quote"}" data-i="${i}">${standard?t("Comandă","Order now"):money(null)}</button></div>
@@ -351,6 +351,7 @@ function legalLinks() {
     ["anpc", "ANPC"]
   ];
   return `<div class="store-legal" role="navigation" aria-label="${t("Informații legale","Legal information")}">
+    <a href="/studio?lang=${t("ro","en")}#service">${t("Formular service","Service form")}</a>
     ${links.map(([key,label])=>`<a href="${legalUrl(key)}">${typeof shop.content?.text?.["legal-"+key+"-title"]?.[lang()]==="string"?copy("legal-"+key+"-title",""):label}</a>`).join("")}
     <a href="https://reclamatiisal.anpc.ro/" rel="noopener noreferrer">SAL</a>
   </div>`;
@@ -490,7 +491,7 @@ function checkout(quote) {
     `<label>${label}<input required name="${key}" type="${type}" autocomplete="${auto}" minlength="2" maxlength="160" ${extra}></label>`;
   const submit = quote
     ? t("Trimite cererea", "Send request")
-    : t("Comandă și plătește", "Order and pay");
+    : t("Comandă cu plată", "Order with payment");
   show(
     quote ? money(null) : t("Comandă", "Checkout"),
     `
@@ -506,7 +507,8 @@ function checkout(quote) {
      : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><p class="note">${t("Pentru anumite puncte, plata ramburs se confirmă înainte de expediere.","For some pickup points, payment on collection is confirmed before dispatch.")}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
  ${!quote&&shop.settings.gift?`<label class="gift-choice"><input type="checkbox" name="gift" value="yes">${t("Solicit ambalaj cadou (confirmat ulterior)","Request gift packaging (confirmed later)")}</label><label>${t("Mesaj cadou (opțional)","Gift message (optional)")}<textarea name="giftMessage" maxlength="250" rows="2"></textarea></label>`:""}
- <label>${t("Observații (opțional)","Notes (optional)")}<textarea name="observations" maxlength="500" rows="2"></textarea></label><p class="checkout-legal"><a href="${legalUrl("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="${legalUrl("returns")}" target="_blank" rel="noopener">${t("Retur","Returns")}</a> · <a href="${legalUrl("warranty")}" target="_blank" rel="noopener">${t("Garanție","Guarantee")}</a></p><p class="note">${t("Livrarea standard este gratuită. La retragerea voluntară suportați costul direct al returului. Excepția pentru produsele personalizate individual se comunică înainte de comandă.","Standard delivery is free. For voluntary withdrawal you bear the direct return shipping cost. Any exception for individually personalised goods is disclosed before ordering.")}</p>
+ ${!quote&&bag.some(l=>l.technology==="NFC")?`<label>${t("Conținut NFC TAG (opțional)","NFC TAG content (optional)")}<textarea name="nfcInstructions" maxlength="1500" rows="4" placeholder="${t("Link, date de contact, website, rețele sociale sau instrucțiuni","Link, contact details, website, social media or instructions")}"></textarea></label><p class="note">${t("Dacă nu completezi, stabilim conținutul ulterior. Nu introduce parole.","If blank, we will agree the content later. Do not enter passwords.")}</p>`:""}
+ <label>${t("Observații (opțional)","Notes (optional)")}<textarea name="observations" maxlength="500" rows="2"></textarea></label><p class="checkout-legal"><a href="${legalUrl("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="${legalUrl("returns")}" target="_blank" rel="noopener">${t("Retur","Returns")}</a> · <a href="${legalUrl("warranty")}" target="_blank" rel="noopener">${t("Garanție","Guarantee")}</a></p><p class="note">${t("Livrarea standard este gratuită. La retragerea voluntară suportați costul direct al returului. Excepția pentru produsele personalizate: vezi politica de retur.","Standard delivery is free. For voluntary withdrawal you bear the direct return shipping cost. For the personalised goods exception, see the returns policy.")}</p>
  <div role="alert"></div><button class="cta" ${live ? "" : "disabled"}>${submit}${arrow}</button>
  ${quote ? "" : `<button type="button" class="line" data-action="bag">← ${t("Editează coșul", "Edit bag")}</button>`}</form>`,
   );
@@ -593,7 +595,7 @@ function checkout(quote) {
           pickup_unavailable: ["Packeta nu răspunde momentan. Reîncearcă sau selectează alt punct.","Packeta is temporarily unavailable. Retry or select another point."],
           catalog_unavailable: ["Catalogul este momentan indisponibil. Reîncearcă.","The catalog is temporarily unavailable. Retry."],
           storage_unavailable: ["Salvarea nu a putut fi confirmată. Reîncearcă fără să închizi formularul.","Storage could not be confirmed. Retry without closing the form."],
-          duplicate_conflict: ["Referința este deja folosită. Verifică înregistrarea înainte de a trimite din nou.","The reference is already used. Check the order before submitting again."],
+          duplicate_conflict: ["Numărul intern al comenzii este deja folosit. Verifică înregistrarea înainte de a trimite din nou.","The internal order ID is already used. Check the order before submitting again."],
           closed: ["Comenzile sunt momentan suspendate.","Orders are temporarily paused."]
         };
         const message=messages[result.error];
@@ -607,8 +609,8 @@ function checkout(quote) {
         persist();
       }
       show(
-        t("Solicitare înregistrată", "Request received"),
-        "<p>" + t("Referință", "Reference") + " · " + id + "</p>"+(result.paymentConfirmationRequired?"<p>"+t("Punctul ales este valid, dar plata ramburs trebuie confirmată manual înainte de expediere. Te vom contacta.","The pickup point is valid, but payment on collection must be confirmed manually before dispatch. We will contact you.")+"</p>":""),
+        t("VĂ MULȚUMIM PENTRU COMANDĂ", "THANK YOU FOR YOUR ORDER"),
+        "<p>" + t("Comanda", "Order") + " #" + esc(result.orderNumber || id) + "</p>",
       );
     } catch {
       metric("checkout_error","home");

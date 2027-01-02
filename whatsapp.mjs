@@ -1,10 +1,11 @@
+import {ensureOrderNumbers,orderNumber} from "./order-number.mjs";
 import {syncDocuments} from "./documents.mjs";
 import {ensureCommerce} from "./commerce.mjs";
 import {ensureWorkflow} from "./workflow.mjs";
 // Private admin-only notification preparation and audit log. No WhatsApp API calls.
 export const defaults=Object.freeze({
  confirmed:"Bună ziua, {nume}! Vă confirmăm primirea comenzii dumneavoastră #{comanda}. Comanda va fi gata în aproximativ {zile} zile. Vă mulțumim pentru încredere!",
- shipped:"Bună ziua, {nume}! Comanda dumneavoastră #{comanda} a fost expediată. Număr AWB: {awb}.{detalii_curier}{urmarire} Vă mulțumim!",
+ shipped:"Bună ziua, {nume}! Comanda dumneavoastră #{comanda} a fost expediată. {detalii_curier}{urmarire} Vă mulțumim!",
  cancelled:"Bună ziua, {nume}! Vă informăm că a fost anulată comanda dumneavoastră #{comanda}.{motiv_anulare} Vă mulțumim pentru înțelegere!",
  custom:"{mesaj}"
 });
@@ -38,14 +39,14 @@ function safeLink(value){
 export function valuesFor(order,d){
  const type=d.type;
  if(!kinds.includes(type))return null;
- const vals={nume:order.customer,comanda:order.id,zile:"",awb:order.awb||"",curier:"",link_urmarire:"",motiv:"",mesaj:"",urmarire:"",detalii_curier:"",motiv_anulare:""};
+ const vals={nume:order.customer,comanda:order.orderNumber||order.id,zile:"",awb:order.awb||"",curier:"",link_urmarire:"",motiv:"",mesaj:"",urmarire:"",detalii_curier:"",motiv_anulare:""};
  if(type==="confirmed"){
   if(!Number.isInteger(d.days)||d.days<1||d.days>365)return null;vals.zile=d.days;
  }
  if(type==="shipped"){
-  if(!text(d.awb,80)||!d.awb.trim()||/[\r\n]/.test(d.awb)||!text(d.courier??"",120)||/[\r\n]/.test(d.courier??"")||!text(d.tracking??"",1000)||/[\r\n]/.test(d.tracking??""))return null;
+  if(!text(d.awb??"",80)||/[\r\n]/.test(d.awb??"")||!text(d.courier??"",120)||/[\r\n]/.test(d.courier??"")||!text(d.tracking??"",1000)||/[\r\n]/.test(d.tracking??""))return null;
   const link=safeLink((d.tracking||"").trim());if(link===null)return null;
-  vals.awb=d.awb.trim();vals.curier=(d.courier||"").trim();vals.link_urmarire=link;
+  vals.awb=(d.awb||order.awb||"").trim();vals.curier=(d.courier||"").trim();vals.link_urmarire=link;
   vals.detalii_curier=vals.curier?" Curier: "+sentence(vals.curier):"";
   vals.urmarire=link?" Puteți urmări coletul aici: "+link+".":"";
  }
@@ -83,6 +84,7 @@ export async function whatsappAdmin(req,db,body){
   if(!id(order))return invalid();
   const o=await db.prepare("SELECT id,customer,phone,awb FROM orders WHERE id=?").bind(order).first();
   if(!o)return missing();
+  await ensureOrderNumbers(db);o.orderNumber=await orderNumber(db,o.id);
   const rows=(await db.prepare("SELECT * FROM whatsapp_notifications WHERE order_id=? ORDER BY created_at DESC,rowid DESC LIMIT 26 OFFSET ?").bind(order,page*25).all()).results;
   const shipment=await db.prepare("SELECT awb,courier,tracking FROM whatsapp_notifications WHERE order_id=? AND type='shipped' AND awb=? ORDER BY created_at DESC,rowid DESC LIMIT 1").bind(order,o.awb).first();
   return json({order:o,phoneValid:!!normalizePhone(o.phone),rows:rows.slice(0,25),more:rows.length>25,page,shipment:shipment||null});
@@ -94,8 +96,8 @@ export async function whatsappAdmin(req,db,body){
   const o=await db.prepare("SELECT id,customer,phone,awb FROM orders WHERE id=?").bind(d.order).first();if(!o)return missing();
   const phone=normalizePhone(o.phone);if(!phone)return invalid("phone");
   const existing=await notification(db,d.id,d.order);if(existing)return json({notification:existing});
-  const vals=valuesFor(o,d);if(!vals)return invalid();
-  const t=await templates(db),message=applyTemplate(t[d.type],vals);
+  await ensureOrderNumbers(db);o.orderNumber=await orderNumber(db,o.id);const vals=valuesFor(o,d);if(!vals)return invalid();
+  const t=await templates(db);let message=applyTemplate(t[d.type],vals);if(d.type==="shipped"&&!vals.awb)message=message.replace(/Număr AWB:\s*\./gi,"").replace(/  +/g," ");if(d.type==="confirmed"&&!message.includes("24 de ore"))message+=" Dacă doriți să renunțați la comandă, vă rugăm să ne scrieți în maximum 24 de ore. Aceasta nu limitează drepturile legale.";
   if(!text(message,4000)||!message.trim())return invalid("length");
   const insert=db.prepare("INSERT INTO whatsapp_notifications(id,order_id,type,phone,message,awb,courier,tracking) VALUES(?,?,?,?,?,?,?,?)").bind(d.id,d.order,d.type,phone,message,d.type==="shipped"?vals.awb:"",vals.curier,vals.link_urmarire);
   if(d.type==="shipped"){
@@ -122,3 +124,4 @@ export async function whatsappAdmin(req,db,body){
  }
  return missing();
 }
+

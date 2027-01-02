@@ -132,3 +132,15 @@ assert.equal((await check({id:crypto.randomUUID(),pickup:ext},400)).error,"picku
 assert.equal(calls.length,1);
 assert.equal((await check({id:crypto.randomUUID(),phone:"abc"},400)).error,"invalid_phone");
 console.log("Checkout regression tests passed");
+const numbers=db.prepare("SELECT seq,order_id FROM order_numbers ORDER BY seq").all();
+assert.equal(numbers.length,db.prepare("SELECT COUNT(*) n FROM orders").get().n);
+assert.deepEqual(numbers.map(n=>n.seq),numbers.map((_,i)=>i+1));
+const requestData={kind:"withdrawal",id:crypto.randomUUID(),customer:"Local test",email:"test@example.test",phone:"0712345678",orderNumber:"#888",message:"Return test",pickup:{id:"test",carrierId:"7455",name:"Test locker",address:"Test street",country:"ro"}};
+const requestCall=async(data,originHeader=origin)=>worker.fetch(new Request(origin+"/api/studio/request",{method:"POST",headers:{"Content-Type":"application/json","Origin":originHeader},body:JSON.stringify(data)}),env);
+assert.equal((await requestCall(requestData)).status,200);
+assert.equal((await requestCall(requestData)).status,200);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM customer_requests").get().n,1);
+assert.equal((await requestCall({...requestData,kind:"service",message:""})).status,400);
+assert.equal((await requestCall(requestData,"https://other.example")).status,403);
+assert.equal((await requestCall({...requestData,id:crypto.randomUUID(),kind:"service",message:"Defect",pickup:null})).status,200);
+console.log("Order numbers and customer service request tests passed");

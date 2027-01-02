@@ -1,3 +1,4 @@
+import {ensureOrderNumbers,orderNumber} from "./order-number.mjs";
 // Private operational documents; no tax invoice, payment receipt or carrier label.
 const first=(db,q,...a)=>db.prepare(q).bind(...a).first();
 const safeParse=s=>{try{return JSON.parse(s||"{}")}catch{return {}}};
@@ -13,7 +14,7 @@ export function buildDocuments(o,s={},j={},deadline={}){
  const d=safeParse(o.details),c=safeParse(j.config),en=o.lang==="en",t=(ro,english)=>en?english:ro;
  const seller=[s.seller,s.registration,s.address,s.email,s.phone].filter(Boolean).join(" · ");
  const items=(Array.isArray(d.items)?d.items:[]).map(x=>[x.model,x.construction,x.finish,x.hardware,x.technology,"× "+x.quantity].filter(Boolean).join(" · ")).join("\n")||str(d.model||"BESPOKE");
- const base={order:o.id,language:o.lang,seller,orderDate:o.created_at,items,customer:o.customer};
+ const base={order:o.orderNumber||o.id,language:o.lang,seller,orderDate:o.created_at,items,customer:o.customer};
  const result=[];
  const add=(kind,title,lines,extra={})=>result.push({kind,...base,...extra,title,lines:lines.filter(x=>x!==""&&x!=null)});
  if(o.kind!=="order"||o.status==="new"){add("request",t(titles.request,"Request received"),[t("Solicitare primită, fără confirmare de expediere sau plată.","Request received; shipping and payment are not confirmed.")]);return result;}
@@ -32,6 +33,7 @@ export function buildDocuments(o,s={},j={},deadline={}){
 async function optional(db,q,...a){try{return await first(db,q,...a)}catch(e){if(String(e).includes("no such table"))return null;throw e;}}
 export async function syncDocuments(db,order){
  await ensureDocuments(db);const o=await first(db,"SELECT * FROM orders WHERE id=?",order);if(!o)return null;
+ await ensureOrderNumbers(db);o.orderNumber=await orderNumber(db,o.id);
  const [s,j,d]=await Promise.all([optional(db,"SELECT config FROM studio_settings WHERE id=1"),optional(db,"SELECT * FROM studio_jobs WHERE id=?",order),optional(db,"SELECT due FROM studio_deadlines WHERE order_id=?",order)]);
  const templates=await templateMap(db);
  const documents=buildDocuments(o,safeParse(s?.config),j||{},d||{}).map(doc=>applyTemplate(doc,templates[doc.kind+":"+language(doc.language)])),current=[];
@@ -115,3 +117,4 @@ export async function docsAdmin(req,db,body){
  if(row.snapshot!==snapshot)return json({error:"conflict"},409);
  return json({id:row.id,created:row.created,doc:JSON.parse(row.snapshot)});
 }
+

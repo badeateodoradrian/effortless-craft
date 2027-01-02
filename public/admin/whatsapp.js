@@ -47,14 +47,14 @@ window.ShieldWhatsApp=(()=>{
    const info=await api("history?order="+encodeURIComponent(o.id));if(!content.isConnected||!dialog?.open)return;
    const order=info.order;
    if(!info.phoneValid){content.innerHTML='<p role="alert">Numărul din comandă nu are un format internațional valid. Verifică numărul înainte de a contacta clientul.</p>';return;}
-   const fields=type==="confirmed"?input("days","Termen estimat (zile)",3,'type="number" min="1" max="365" step="1" inputmode="numeric" required'):type==="shipped"?input("awb","Număr AWB",order.awb,'maxlength="80" required')+input("courier","Curier (opțional)",info.shipment?.courier,'maxlength="120"')+input("tracking","Link de urmărire HTTPS (opțional)",info.shipment?.tracking,'type="url" maxlength="1000"'):type==="cancelled"?'<label>Motiv anulare (opțional)<textarea name="reason" rows="3" maxlength="1000"></textarea></label>':'<label>Mesaj personalizat<textarea name="message" rows="6" maxlength="4000" required></textarea></label>';
-   content.innerHTML=`<p><strong>${esc(order.customer)}</strong> · ${esc(order.phone)}<br><small>Comanda #${esc(order.id)}</small></p><form id="wa-compose">${fields}<p>Mesajul va fi pregătit pentru verificare înainte de deschiderea WhatsApp.${type==="shipped"?" AWB-ul, curierul și linkul vor fi salvate în D1.":""} Starea comenzii și rambursul se gestionează separat.</p><button class="primary">Pregătește mesajul</button><p role="status"></p></form>`;
+   const fields=type==="confirmed"?input("days","Termen estimat (zile)",3,'type="number" min="1" max="365" step="1" inputmode="numeric" required'):type==="shipped"?input("courier","Curier (opțional)",info.shipment?.courier,'maxlength="120"')+input("tracking","Link de urmărire HTTPS (opțional)",info.shipment?.tracking,'type="url" maxlength="1000"'):type==="cancelled"?'<label>Motiv anulare (opțional)<textarea name="reason" rows="3" maxlength="1000"></textarea></label>':'<label>Mesaj personalizat<textarea name="message" rows="6" maxlength="4000" required></textarea></label>';
+   content.innerHTML=`<p><strong>${esc(order.customer)}</strong> · ${esc(order.phone)}<br><small>Comanda #${esc(order.orderNumber||order.id)}</small></p><form id="wa-compose">${fields}<p>Mesajul va fi pregătit pentru verificare înainte de deschiderea WhatsApp.${type==="shipped"?" Curierul și linkul vor fi salvate în D1.":""} Starea comenzii se gestionează separat.</p><button class="primary">Pregătește mesajul</button><p role="status"></p></form>`;
    const f=content.querySelector("form"),draftId=crypto.randomUUID();
    f.onsubmit=async e=>{
     e.preventDefault();const b=f.querySelector("button"),out=f.querySelector("[role=status]"),d=Object.fromEntries(new FormData(f));b.disabled=true;if(type==="confirmed")d.days=Number(d.days);
     try{const r=await api("prepare",{...d,id:draftId,order:order.id,type});
      // Keep the existing order form from overwriting the AWB saved by this action.
-     if(type==="shipped"){for(const form of document.querySelectorAll("form[data-order]"))if(form.dataset.order===order.id)form.elements.awb.value=r.notification.awb;}
+     if(type==="shipped"){for(const form of document.querySelectorAll("form[data-order]"))if(form.dataset.order===order.id&&form.elements.awb)form.elements.awb.value=r.notification.awb;}
      if(content.isConnected&&dialog?.open)preview(r.notification);
     }catch(e){out.textContent=err(e);}finally{b.disabled=false;}
    };
@@ -79,10 +79,11 @@ window.ShieldWhatsApp=(()=>{
   const c=modal("Istoric notificări WhatsApp","<p>Se încarcă…</p>");
   try{
    const d=await api("history?order="+encodeURIComponent(order)+"&page="+page);if(!c.isConnected||!dialog?.open)return;
-   c.innerHTML=`<p>${esc(d.order.customer)} · #${esc(order)}</p><p>Orele afișate sunt locale. Deschiderea reprezintă o încercare înregistrată, iar confirmarea trimiterii este manuală.</p><div class="wa-history">${d.rows.map(n=>`<article><h3>${esc(labels[n.type])}</h3><p class="wa-state">${esc(status(n))}</p><small>Pregătit: ${esc(stamp(n.created_at))}<br>Prima deschidere: ${esc(stamp(n.opened_at))}<br>Ultima deschidere: ${esc(stamp(n.last_opened_at))} · ${n.open_count} încercări<br>Confirmat manual: ${esc(stamp(n.confirmed_at))}</small><pre class="wa-message">${esc(n.message)}</pre><button type="button" data-wa-record="${esc(n.id)}">${n.confirmed_at?"Vezi mesajul":"Deschide / confirmă"}</button></article>`).join("")||"<p>Nu există notificări.</p>"}</div><div class="wa-buttons"><button type="button" data-wa-page="-1" ${page===0?"disabled":""}>Anterior</button><span>Pagina ${page+1}</span><button type="button" data-wa-page="1" ${d.more?"":"disabled"}>Următor</button></div>`;
+   c.innerHTML=`<p>${esc(d.order.customer)} · #${esc(d.order.orderNumber||order)}</p><p>Orele afișate sunt locale. Deschiderea reprezintă o încercare înregistrată, iar confirmarea trimiterii este manuală.</p><div class="wa-history">${d.rows.map(n=>`<article><h3>${esc(labels[n.type])}</h3><p class="wa-state">${esc(status(n))}</p><small>Pregătit: ${esc(stamp(n.created_at))}<br>Prima deschidere: ${esc(stamp(n.opened_at))}<br>Ultima deschidere: ${esc(stamp(n.last_opened_at))} · ${n.open_count} încercări<br>Confirmat manual: ${esc(stamp(n.confirmed_at))}</small><pre class="wa-message">${esc(n.message)}</pre><button type="button" data-wa-record="${esc(n.id)}">${n.confirmed_at?"Vezi mesajul":"Deschide / confirmă"}</button></article>`).join("")||"<p>Nu există notificări.</p>"}</div><div class="wa-buttons"><button type="button" data-wa-page="-1" ${page===0?"disabled":""}>Anterior</button><span>Pagina ${page+1}</span><button type="button" data-wa-page="1" ${d.more?"":"disabled"}>Următor</button></div>`;
    c.querySelectorAll("[data-wa-record]").forEach(b=>b.onclick=()=>{const n=d.rows.find(n=>n.id===b.dataset.waRecord);if(n)preview(n);});
    c.querySelectorAll("[data-wa-page]").forEach(b=>b.onclick=()=>history(order,page+Number(b.dataset.waPage)));
   }catch(e){if(c.isConnected)c.innerHTML='<p role="alert">'+esc(err(e))+'</p>';}
  }
  return {section,settings,bindSettings,bindOrders,reset,urls};
 })();
+

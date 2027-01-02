@@ -1,3 +1,4 @@
+import {ensureOrderNumbers,orderNumber} from "./order-number.mjs";
 import {notifyAdmin} from "./email-alerts.mjs";
 import {getSiteContent,siteMedia} from "./site-content.mjs";
 import {syncDocuments} from "./documents.mjs";
@@ -67,6 +68,7 @@ function parse(body) {
       items:items.map(l=>({...l,model:l.model.toUpperCase(),price:modelPrices[modelIds.indexOf(l.model)]})),
     };
   }
+  if(body.nfcInstructions!==undefined){if(!valid(body.nfcInstructions,0,1500)||!details.items?.some(x=>x.technology==="NFC"))return;details.nfcInstructions=body.nfcInstructions.trim();}
   if(body.observations!==undefined){if(!valid(body.observations,0,500))return;details.observations=body.observations.trim();}
   return [
     body.id,
@@ -210,6 +212,7 @@ export default {
       }catch{return checkoutFailure("pickup_unavailable",503);}
     }
     try {
+      await ensureOrderNumbers(env.DB);
       const result = await env.DB.prepare(
         "INSERT INTO orders (id,kind,lang,customer,email,phone,details,total_ron) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
       )
@@ -226,7 +229,7 @@ export default {
       }
       if(result.meta.changes>0)await notifyAdmin(env,'shield',values[1],ctx);
       try{await syncDocuments(env.DB,values[0]);}catch{}
-      return reply({ id: values[0], total: values[7], ...(values[1]==="order"?{paymentConfirmationRequired:JSON.parse(values[6]).lockerCodVerified===false}:{}) }, 201);
+      return reply({ id: values[0], orderNumber:await orderNumber(env.DB,values[0]), total: values[7], ...(values[1]==="order"?{paymentConfirmationRequired:JSON.parse(values[6]).lockerCodVerified===false}:{}) }, 201);
     } catch(e) {
       if(String(e).includes("reward_invalid"))return reply({error:"invalid_discount"},409);
       return checkoutFailure("storage_unavailable",503);

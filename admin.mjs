@@ -1,3 +1,4 @@
+import {ensureOrderNumbers,numberSql} from "./order-number.mjs";
 import {emailAdmin,emailPage} from "./email-alerts.mjs";
 import {resourceApi,resourcePage} from "./resource-monitor.mjs";
 import {siteAdmin} from "./site-content.mjs";
@@ -192,10 +193,11 @@ export async function admin(req, env) {
     if (path === "/admin/api/dashboard" && method === "GET") {
       const query=new URL(req.url).searchParams;
       const page=Math.max(0,Math.min(100000,parseInt(query.get("page")||"0",10)||0));
-      const filter=(query.get("q")||"").slice(0,160).toLowerCase();
+      const filter=(query.get("q")||"").replace(/^#/,"").slice(0,160).toLowerCase();
+      await ensureOrderNumbers(env.DB);
       const [orders, products, stats, customers, shop] = await Promise.all([
         env.DB.prepare(
-          "SELECT * FROM orders WHERE instr(lower(customer||' '||email||' '||phone||' '||awb||' '||id||' '||details),?)>0 OR ?='' ORDER BY created_at DESC,id LIMIT 200 OFFSET ?",
+          `SELECT orders.*, ${numberSql} AS orderNumber FROM orders WHERE instr(lower(customer||' '||email||' '||phone||' '||awb||' '||id||' '||details||' '||COALESCE(${numberSql},'')),?)>0 OR ?='' ORDER BY created_at DESC,id LIMIT 200 OFFSET ?`,
         ).bind(filter,filter,page*200).all(),
         inventory(env.DB),
         env.DB.prepare(
@@ -224,17 +226,15 @@ export async function admin(req, env) {
         !d ||
         !validText(d.id, 36) ||
         !statuses.includes(d.status) ||
-        !codStatuses.includes(d.cod_status) ||
-        !validText(d.awb, 80) ||
         !validText(d.notes, 2000)
       )
         return json({ error: "invalid" }, 400);
       await ensureCommerce(env.DB);
       await ensureStudio(env.DB);
       let r;try {r= await env.DB.prepare(
-        "UPDATE orders SET status=?,cod_status=?,awb=?,notes=? WHERE id=?",
+        "UPDATE orders SET status=?,cod_status=CASE WHEN ?='delivered' AND kind='order' THEN 'remitted' ELSE cod_status END,notes=? WHERE id=?",
       )
-        .bind(d.status, d.cod_status, d.awb.trim(), d.notes, d.id)
+        .bind(d.status,d.status,d.notes,d.id)
         .run();}catch(e){if(String(e).includes("variant_stock"))return json({error:"stock"},409);throw e;}
       if(r.meta.changes===1)try{await syncDocuments(env.DB,d.id);}catch{}
       return json(
@@ -253,6 +253,7 @@ export async function admin(req, env) {
     return json({ error: "unavailable" }, 503);
   }
 }
+
 
 
 
