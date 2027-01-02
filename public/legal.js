@@ -135,6 +135,7 @@ function render(){
   const [,lang,requested]=location.hash.split("/");
   const en=lang==="en",l=en?"en":"ro",i=en?1:0;
   const page=requested==="notice"||Object.hasOwn(labels,requested)?requested:"terms";
+  if(page==="form"){location.replace("/studio?lang="+l+"#return");return;}
   const title=page==="notice"?(en?"Legal guarantee":"Garanția legală"):legalTitle(page,l,i);
   document.documentElement.lang=l;
   document.title=(page==="notice"?title:legalValue("legal-"+page+"-title",l,labels[page][i]))+" — EFFORTLESS CRAFT";
@@ -177,7 +178,7 @@ function showSeller(){
 }
 function showStudioNotice(){
  const el=document.getElementById("legal-content");if(!el)return;const page=location.hash.split("/")[2]||"terms",en=document.documentElement.lang==="en";
- if(!["privacy","returns","form","warranty"].includes(page))return;
+ if(!["privacy","returns","warranty"].includes(page))return;
  const section=document.createElement("section"),h=document.createElement("h2"),p=document.createElement("p");
  h.textContent=page==="privacy"?(en?"Studio and private documents":"Studio și documente private"):(en?"Online withdrawal notice":"Notificare online de retragere");
  p.textContent=page==="privacy"?(en?"Withdrawal and design approval links are private access links; anyone who has the link can open its limited contents. Production records and quality photographs are kept privately in the administration panel. Contact links for email and WhatsApp open the relevant communication service when selected.":"Linkurile de notificare a retragerii și de aprobare a designului sunt linkuri private de acces; oricine le deține poate deschide conținutul lor limitat. Fișele de producție și fotografiile de control sunt păstrate privat în panoul de administrare. Linkurile email și WhatsApp deschid serviciul de comunicare respectiv la selectare."):(en?"If you received a private withdrawal link, you can submit a withdrawal notice there and download the receipt. Alternatively, use the printable form or contact the seller.":"Dacă ați primit linkul privat de retragere, puteți transmite notificarea de retragere din acea pagină și descărca dovada primirii. Alternativ, utilizați formularul imprimabil sau contactați vânzătorul.");
