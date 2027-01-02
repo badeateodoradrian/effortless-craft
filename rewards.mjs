@@ -10,7 +10,7 @@ export async function ensureRewards(db){
  SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'reward_invalid') END;
  END`).run();
 }
-export async function submitReward(request,db){
+export async function submitReward(request,db,notify=async()=>{}){
  const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
  if(request.method==="GET"){try{return reply({destination:await rewardDestination(db)});}catch{return reply({error:"unavailable"},503);}}
  if(request.method!=="POST")return reply({},405);
@@ -30,8 +30,9 @@ export async function submitReward(request,db){
   const rate=await db.prepare("INSERT INTO reward_rate(slot,attempts) VALUES(?,1) ON CONFLICT(slot) DO UPDATE SET attempts=attempts+1 RETURNING attempts").bind(slot).first();
   if(!rate||rate.attempts>30)return reply({},429);
   await db.prepare("DELETE FROM reward_rate WHERE slot<?").bind(slot-2).run();
-  await db.prepare("INSERT INTO reward_requests(id,name,email,phone,lang,kind) VALUES(?,?,?,?,?,?) ON CONFLICT(email,kind) DO NOTHING").bind(crypto.randomUUID(),d.name.trim(),d.email.trim().toLowerCase(),phone,d.lang,d.kind).run();
+  const inserted=await db.prepare("INSERT INTO reward_requests(id,name,email,phone,lang,kind) VALUES(?,?,?,?,?,?) ON CONFLICT(email,kind) DO NOTHING").bind(crypto.randomUUID(),d.name.trim(),d.email.trim().toLowerCase(),phone,d.lang,d.kind).run();
   if(d.kind==="feedback")await db.prepare("INSERT INTO reward_feedback(request_id,message) SELECT id,? FROM reward_requests WHERE email=? AND kind='feedback' AND status='pending' ON CONFLICT(request_id) DO NOTHING").bind(d.feedback.trim(),d.email.trim().toLowerCase()).run();
+  if(inserted?.meta?.changes>0)await notify(d.kind);
   return reply({ok:true},202);
  }catch(e){return reply({error:"unavailable"},503);}
 }

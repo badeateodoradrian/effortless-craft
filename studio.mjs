@@ -124,7 +124,7 @@ export async function studioAdmin(req,db,body,env){
 }
 function validPhoto(s){if(!str(s,700000)||! /^[A-Za-z0-9+/]+={0,2}$/.test(s))return false;try{const b=atob(s);return b.length<=525000&&b.slice(0,4)==="RIFF"&&b.slice(8,12)==="WEBP";}catch{return false;}}
 function photoReply(s){return new Response(Uint8Array.from(atob(s),x=>x.charCodeAt(0)),{headers:{"Content-Type":"image/webp","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex"}});}
-export async function studioPublic(req,db,readBody){
+export async function studioPublic(req,db,readBody,notify=async()=>{}){
  const u=new URL(req.url),type=u.pathname.split("/").pop();
  if(["passport","profile","edit"].includes(type))return json({},404);
  if(!db)return json({},503);
@@ -147,7 +147,8 @@ export async function studioPublic(req,db,readBody){
  if(type==="withdrawal"){
   if(d.confirm!==true)return fail();
   const r=await first(db,"SELECT o.id FROM orders o JOIN studio_jobs j ON o.id=j.id WHERE j.tracking=? AND o.kind='order'",key);if(!r)return json({},404);
-  await run(db,"INSERT INTO studio_withdrawals(id,order_id) VALUES(?,?) ON CONFLICT(order_id) DO NOTHING",crypto.randomUUID(),r.id);
+  const inserted=await run(db,"INSERT INTO studio_withdrawals(id,order_id) VALUES(?,?) ON CONFLICT(order_id) DO NOTHING",crypto.randomUUID(),r.id);
+  if(inserted?.meta?.changes>0)await notify("withdrawal");
   return json(await first(db,"SELECT id,created,status FROM studio_withdrawals WHERE order_id=?",r.id));
  }
  return json({},404);

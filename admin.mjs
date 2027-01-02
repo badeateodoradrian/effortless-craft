@@ -1,3 +1,4 @@
+import {emailAdmin,emailPage} from "./email-alerts.mjs";
 import {resourceApi,resourcePage} from "./resource-monitor.mjs";
 import {siteAdmin} from "./site-content.mjs";
 import {syncDocuments} from "./documents.mjs";
@@ -122,7 +123,8 @@ export async function admin(req, env) {
     return new Response(r.body, { status: r.status, headers: h });
   }
   const resourceView=path==="/admin/resources"||path==="/admin/resources/";
-  if (!path.startsWith("/admin/api/")&&!resourceView) return json({}, 404);
+  const emailView=path==="/admin/email-alerts"||path==="/admin/email-alerts/";
+  if (!path.startsWith("/admin/api/")&&!resourceView&&!emailView) return json({}, 404);
   if (!env.DB) return json({ error: "setup_db" }, 503);
   const configured = typeof env.ADMIN_KEY === "string" && env.ADMIN_KEY.length > 0;
   let fallback = null;
@@ -170,8 +172,10 @@ export async function admin(req, env) {
         ),
       });
     }
-    if (!(await authorised(req, secret))) return resourceView?new Response(null,{status:303,headers:{Location:"/admin/","Cache-Control":"no-store"}}):json({ error: "auth" },401);
+    if (!(await authorised(req, secret))) return (resourceView||emailView)?new Response(null,{status:303,headers:{Location:"/admin/","Cache-Control":"no-store"}}):json({ error: "auth" },401);
     if(resourceView)return method==="GET"?new Response(resourcePage("shield"),{headers:{...headers,"Content-Type":"text/html; charset=utf-8","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}}):json({},405);
+    if(emailView)return method==="GET"?new Response(emailPage("shield"),{headers:{...headers,"Content-Type":"text/html; charset=utf-8","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}}):json({},405);
+    if(path==="/admin/api/email-alerts")return await emailAdmin(req,env,env.DB,"shield");
     if(path==="/admin/api/resources")return await resourceApi(req,env,env.DB,"shield",body);
     if(path==="/admin/api/revoke-sessions"&&method==="POST"){
       await env.DB.prepare("INSERT INTO admin_session_epoch VALUES(1,?) ON CONFLICT(id) DO UPDATE SET epoch=excluded.epoch").bind(toHex(crypto.getRandomValues(new Uint8Array(32)))).run();

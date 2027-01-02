@@ -1,3 +1,4 @@
+import {notifyAdmin} from "./email-alerts.mjs";
 import {getSiteContent,siteMedia} from "./site-content.mjs";
 import {syncDocuments} from "./documents.mjs";
 import {reviewsPublic} from "./reviews.mjs";
@@ -74,12 +75,12 @@ function parse(body) {
   ];
 }
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/"))
       return admin(request, env);
     if(["/api/studio/review","/api/studio/reviews"].includes(url.pathname)){try{return await reviewsPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
-    if(url.pathname.startsWith("/api/studio/")){try{return await studioPublic(request,env.DB,body);}catch{return reply({error:"unavailable"},503);}}
+    if(url.pathname.startsWith("/api/studio/")){try{return await studioPublic(request,env.DB,body,event=>notifyAdmin(env,'shield',event,ctx));}catch{return reply({error:"unavailable"},503);}}
     if(["/","/index.html","/ro","/en","/robots.txt","/sitemap.xml"].includes(url.pathname)||/^\/(ro|en)\//.test(url.pathname))return searchPage(request,env);
     if(url.pathname==="/api/site-media")return siteMedia(request,env.DB);
     if(url.pathname==="/api/site-content"&&request.method==="GET"){try{return reply(await getSiteContent(env.DB));}catch{return reply({error:"unavailable"},503);}}
@@ -87,7 +88,7 @@ export default {
     const live = await salesLive(env);
     if(url.pathname==="/api/rewards"){
       if(request.method==="POST"&&!live)return reply({error:"closed"},503);
-      return submitReward(request,env.DB);
+      return submitReward(request,env.DB,event=>notifyAdmin(env,'shield',event,ctx));
     }
     if (url.pathname === "/api/status") return reply({ live });
     if(url.pathname==="/api/shop"&&request.method==="GET"){try{const shop=await commerce(env.DB);return reply({...shop,variants:shop.variants.map(({key,stock,hidden,mode})=>({key,available:stock>0||mode!=="in_stock",hidden,mode}))});}catch{return reply({error:"unavailable"},503);}}
@@ -192,6 +193,7 @@ export default {
           .first();
         if (!match) return reply({}, 409);
       }
+      if(result.meta.changes>0)await notifyAdmin(env,'shield',values[1],ctx);
       try{await syncDocuments(env.DB,values[0]);}catch{}
       return reply({ id: values[0], total: values[7] }, 201);
     } catch(e) {
