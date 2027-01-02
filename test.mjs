@@ -109,3 +109,26 @@ env.ORDERS_ENABLED="false";
 await check({},503);
 console.log("Order and quote tests passed");
 
+
+
+// Packeta COD mismatch: permit only a valid point requiring explicit manual COD confirmation.
+env.ORDERS_ENABLED="true";
+let calls=[];
+env.PACKETA_FETCH=async(_url,req)=>{
+  const {point,options}=JSON.parse(req.body);
+  calls.push(options.cashOnDelivery);
+  return Response.json(options.cashOnDelivery?{isValid:false,errors:[{code:"NoCashOnDelivery"}]}:{isValid:true,point:{name:"Easybox",carrierId:point.carrierId,address:{street:"Test",city:"Craiova",zip:"200000",country:"ro"}}});
+};
+const manualId=crypto.randomUUID();
+const ext={...order.pickup,id:"ABC123",carrierId:"7455",country:"ro"};
+assert.equal((await check({id:manualId,pickup:ext,phone:"0700000000"},201)).paymentConfirmationRequired,true);
+assert.deepEqual(calls,[true,false]);
+const manualRow=db.prepare("SELECT phone,details FROM orders WHERE id=?").get(manualId);
+assert.equal(manualRow.phone,"+40700000000");
+assert.equal(JSON.parse(manualRow.details).lockerCodVerified,false);
+calls=[];
+env.PACKETA_FETCH=async()=>{calls.push(true);return Response.json({isValid:false,errors:[{code:"PickupPointIsFull"},{code:"NoCashOnDelivery"}]});};
+assert.equal((await check({id:crypto.randomUUID(),pickup:ext},400)).error,"pickup_invalid");
+assert.equal(calls.length,1);
+assert.equal((await check({id:crypto.randomUUID(),phone:"abc"},400)).error,"invalid_phone");
+console.log("Checkout regression tests passed");

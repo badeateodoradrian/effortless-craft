@@ -1,7 +1,7 @@
 import {copyKey,contentValue,mediaUrl} from "./content-runtime.mjs";
 import {setupMetrics} from "./metrics.mjs";
 import {performanceMetrics,performanceFinishes,defaultPerformance,normalizePerformance} from "./performance.mjs";
-import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes,normalizeCustom} from "./configuration.mjs";
+import {modelIds as ids,modelPrices as defaultPrices,finishes,hardwareFinishes,personalisations,techOptions,constructionOptions,defaults,normalizeLine,normalizeBag,lineKey,photoKey,deliveryModes,normalizeCustom,normalizePhone} from "./configuration.mjs";
 import {variantPhotos,finishGallery} from "./variants/photos.mjs";
 import {pageCopy,storePath} from "./search-copy.mjs";
 
@@ -357,7 +357,7 @@ function legalLinks() {
 }
 function rewardsSection(){
  return `<section id="rewards" class="rewards"><div class="rewards-intro"><h2>${t("RECOMPENSE SHIELD", "SHIELD REWARDS")}</h2></div><div class="reward-grid"><article><strong>10%</strong><h3>${copy("reward-feedback","FEEDBACK")}</h3><p>${t("Împărtășește-ne experiența ta cu SHIELD, sincer, indiferent dacă este pozitivă sau negativă.","Share your honest SHIELD experience, positive or negative.")}</p></article><article><strong>25%</strong><h3>${copy("reward-recycle","RECYCLE")}</h3><p>${t("Predă un portofel SHIELD vechi pentru recuperare. Te contactăm pentru a stabili predarea.","Return your old SHIELD wallet for recovery. We contact you to arrange the return.")}</p></article></div>
- <form id="reward-form"><h3>${t("Solicită recompensa","Request your reward")}</h3><div class="reward-fields"><label>${t("Nume complet","Full name")}<input name="name" autocomplete="name" minlength="2" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="160" required></label><label>${t("Telefon","Phone")}<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+40 7xx xxx xxx" required></label></div>
+ <form id="reward-form"><h3>${t("Solicită recompensa","Request your reward")}</h3><div class="reward-fields"><label>${t("Nume complet","Full name")}<input name="name" autocomplete="name" minlength="2" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="160" required></label><label>${t("Telefon","Phone")}<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="07xx xxx xxx" required></label></div>
  <fieldset><legend>${t("Alege o recompensă","Choose your reward")}</legend><label class="reward-choice"><input type="radio" name="kind" value="feedback" required> FEEDBACK · 10%</label><label class="reward-choice"><input type="radio" name="kind" value="recycle" required> RECYCLE · 25%</label></fieldset>
  <div id="reward-feedback" hidden><label>${t("Feedbackul tău","Your feedback")}<textarea name="feedback" rows="7" disabled placeholder="${t("Spune-ne ce ți-a plăcut și ce putem îmbunătăți.","Tell us what you liked and what we could improve.")}"></textarea></label></div>
  <div id="reward-destination" hidden aria-live="polite"><h3>${t("easybox de returnare","Return easybox")}</h3><p id="return-locker"></p><p>${t("Nu depune portofelul înainte de a primi instrucțiunile de expediere și codul de acces.","Do not deposit the wallet before receiving the shipping instructions and access code.")}</p></div>
@@ -490,7 +490,7 @@ function checkout(quote) {
     `<label>${label}<input required name="${key}" type="${type}" autocomplete="${auto}" minlength="2" maxlength="160" ${extra}></label>`;
   const submit = quote
     ? t("Trimite cererea", "Send request")
-    : t("Comandă cu obligație de plată", "Order with obligation to pay");
+    : t("Comandă și plătește", "Order and pay");
   show(
     quote ? money(null) : t("Comandă", "Checkout"),
     `
@@ -499,11 +499,11 @@ function checkout(quote) {
  <form method="dialog">
  ${field("customer", t("Nume complet", "Full name"), "text", "name")}
  ${field("email", "Email", "email", "email", 'pattern=".+@.+[.].+"')}
- ${field("phone", t("Telefon mobil (cu prefix internațional)", "Mobile phone (with country code)"), "tel", "tel", 'placeholder="+40 7xx xxx xxx"')}
+ ${field("phone", t("Telefon mobil", "Mobile phone"), "tel", "tel", 'placeholder="07xx xxx xxx"')}
  ${
    quote
      ? `<p>${t("Te contactăm pentru stabilirea detaliilor și a ofertei.","We contact you to agree the details and quote.")}</p>`
-     : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><h3>Total &nbsp; ${money(total())}</h3>`
+     : `<section class="locker-choice" aria-label="Packeta"><h3>${t("Alege punctul de ridicare Packeta", "Choose a Packeta pickup point")}</h3><button class="locker-map" type="button" id="lockerPicker" disabled>${t("Alege de pe hartă", "Select on map")} ${arrow}</button><p id="lockerStatus" aria-live="polite">${t("Se încarcă selectorul…", "Loading pickup selector…")}</p></section><p>${shipping()} · ${payment()}</p><p class="note">${t("Pentru anumite puncte, plata ramburs se confirmă înainte de expediere.","For some pickup points, payment on collection is confirmed before dispatch.")}</p><h3>Total &nbsp; ${money(total())}</h3>`
  }
  ${!quote&&shop.settings.gift?`<label class="gift-choice"><input type="checkbox" name="gift" value="yes">${t("Solicit ambalaj cadou (confirmat ulterior)","Request gift packaging (confirmed later)")}</label><label>${t("Mesaj cadou (opțional)","Gift message (optional)")}<textarea name="giftMessage" maxlength="250" rows="2"></textarea></label>`:""}
  <label>${t("Observații (opțional)","Notes (optional)")}<textarea name="observations" maxlength="500" rows="2"></textarea></label><p class="checkout-legal"><a href="${legalUrl("terms")}" target="_blank" rel="noopener">${t("Termeni și condiții","Terms and conditions")}</a> · <a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${t("Politica de confidențialitate","Privacy policy")}</a> · <a href="${legalUrl("returns")}" target="_blank" rel="noopener">${t("Retur","Returns")}</a> · <a href="${legalUrl("warranty")}" target="_blank" rel="noopener">${t("Garanție","Guarantee")}</a></p><p class="note">${t("Livrarea standard este gratuită. La retragerea voluntară suportați costul direct al returului. Excepția pentru produsele personalizate individual se comunică înainte de comandă.","Standard delivery is free. For voluntary withdrawal you bear the direct return shipping cost. Any exception for individually personalised goods is disclosed before ordering.")}</p>
@@ -533,7 +533,7 @@ function checkout(quote) {
     const data = Object.fromEntries(new FormData(form));
     const error = form.querySelector("[role=alert]");
     if (
-      !/^\+[1-9]\d{6,14}$/.test(data.phone.replace(/[ ()-]/g, "").replace(/^0(?=[67]\d{8}$)/, "+40")) ||
+      !normalizePhone(data.phone) ||
       ["customer","email","phone"].some(k => data[k].trim().length < 2)
     ) {
       error.textContent = rawT(
@@ -571,14 +571,36 @@ function checkout(quote) {
           lang: t("ro", "en"),
           items: quote ? null : bag,
           ...(quote ? {quoteHardware:configurations[4].hardware,quoteCustom:configurations[4].custom} : {}),
-          ...data,
+          ...data, phone:normalizePhone(data.phone),
           gift:data.gift==="yes", discount:discountCode,expectedTotal:quote?undefined:total(),
           ...(selectedLocker ? { pickup: selectedLocker } : {}),
         }),
         signal: AbortSignal.timeout(15000),
       });
       const result = await res.json();
-      if (!res.ok || result.id !== id) throw Error();
+      if (!res.ok || result.id !== id) {
+        const messages = {
+          invalid_phone: ["Numărul de telefon nu este valid.","Invalid phone number."],
+          invalid_customer: ["Verifică numele complet.","Check your full name."],
+          invalid_email: ["Adresa de e-mail nu este validă.","Invalid email address."],
+          invalid_configuration: ["Configurația produsului nu mai este disponibilă. Editează coșul.","Product configuration is no longer available. Edit your bag."],
+          invalid: ["Datele comenzii nu sunt valide. Verifică formularul și coșul.","Order data is invalid. Check the form and bag."],
+          stock: ["Varianta nu mai este disponibilă în cantitatea aleasă.","The selected quantity is no longer available."],
+          price_changed: ["Prețul s-a modificat. Reîncarcă pagina și verifică totalul.","The price changed. Reload and verify your total."],
+          invalid_discount: ["Codul de reducere nu este valid pentru această comandă.","The discount code is not valid for this order."],
+          pickup_invalid: ["Punctul Packeta nu este disponibil pentru livrare. Alege alt punct.","The Packeta point is unavailable for delivery. Select another point."],
+          pickup_mismatch: ["Datele punctului Packeta nu coincid. Selectează din nou punctul.","Pickup point details do not match. Select the point again."],
+          pickup_unavailable: ["Packeta nu răspunde momentan. Reîncearcă sau selectează alt punct.","Packeta is temporarily unavailable. Retry or select another point."],
+          catalog_unavailable: ["Catalogul este momentan indisponibil. Reîncearcă.","The catalog is temporarily unavailable. Retry."],
+          storage_unavailable: ["Salvarea nu a putut fi confirmată. Reîncearcă fără să închizi formularul.","Storage could not be confirmed. Retry without closing the form."],
+          duplicate_conflict: ["Referința este deja folosită. Verifică înregistrarea înainte de a trimite din nou.","The reference is already used. Check the order before submitting again."],
+          closed: ["Comenzile sunt momentan suspendate.","Orders are temporarily paused."]
+        };
+        const message=messages[result.error];
+        metric("checkout_error","home");
+        error.textContent=message?rawT(...message):rawT("Comanda nu a putut fi confirmată (HTTP "+res.status+"). Reîncearcă.","Order could not be confirmed (HTTP "+res.status+"). Retry.");
+        return;
+      }
       metric("complete",quote?"bespoke":"home");
       if (!quote) {
         bag=[];
@@ -586,7 +608,7 @@ function checkout(quote) {
       }
       show(
         t("Solicitare înregistrată", "Request received"),
-        "<p>" + t("Referință", "Reference") + " · " + id + "</p>",
+        "<p>" + t("Referință", "Reference") + " · " + id + "</p>"+(result.paymentConfirmationRequired?"<p>"+t("Punctul ales este valid, dar plata ramburs trebuie confirmată manual înainte de expediere. Te vom contacta.","The pickup point is valid, but payment on collection must be confirmed manually before dispatch. We will contact you.")+"</p>":""),
       );
     } catch {
       metric("checkout_error","home");
@@ -693,3 +715,4 @@ if (location.protocol !== "file:")
     .catch(() => {});
 }
 if(typeof document!=="undefined")storefront();
+

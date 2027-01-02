@@ -123,6 +123,7 @@ function dispatchText(o) {
     d.lockerId ? "ID punct: " + d.lockerId : "Punct introdus manual",
     d.carrierId ? "ID transportator: " + d.carrierId : "",
     d.lockerSource === "packeta" ? "Packeta · " + (d.lockerVerified ? "validat la comandă" : "verifică înainte de expediere") : "Locație istorică · verifică înainte de expediere",
+    d.lockerCodVerified === false ? "ATENȚIE: plata ramburs necesită confirmare manuală înainte de expediere" : "",
     "Ramburs: " + money(o.total_ron),
     d.gift?"Ambalaj cadou solicitat":"",d.giftMessage?"Mesaj cadou: "+d.giftMessage:"",d.observations?"Observații client: "+d.observations:"",d.discount?"Reducere: "+money(d.discount):"",d.cost!=null?"Marjă brută estimată: "+money(o.total_ron-d.cost):"",
     ...(d.items || []).map((x) => [
@@ -278,5 +279,6 @@ load();
 
 
 let lastFresh=null;setInterval(async()=>{if(!data)return;try{const next=await api("dashboard");const fresh=next.stats.fresh||0;if(lastFresh!==null&&fresh>lastFresh&&"Notification" in window&&Notification.permission==="granted")new Notification("EFFORTLESS CRAFT SHIELD",{body:"Ai solicitări noi."});lastFresh=fresh;}catch{}},30000);
+
 
 

@@ -9,11 +9,16 @@ import {commerce,publicPhoto,discount,variantKey} from "./commerce.mjs";
 import {inventory} from "./inventory.mjs";
 import {studioPublic,salesLive} from "./studio.mjs";
 import { admin,body } from "./admin.mjs";
-import {modelIds,modelPrices,hardwareFinishes,normalizeBag,normalizeCustom,personalisations} from "./public/configuration.mjs";
+import {modelIds,modelPrices,hardwareFinishes,normalizeBag,normalizeCustom,personalisations,normalizePhone} from "./public/configuration.mjs";
 const countries = "ro,at,be,bg,hr,cy,cz,dk,ee,fi,fr,de,gr,hu,ie,it,lv,lt,lu,mt,nl,pl,pt,sk,si,es,se,gb,ch,no,is,li,al,ba,md,me,mk,rs,ua";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-const invalid = () => reply({ error: "invalid" }, 400);
+const invalid = (error="invalid") => reply({ error }, 400);
+const checkoutFailure = (error,status,extra={}) => {
+  // Never log customer information, identifiers, payloads, or API credentials.
+  console.warn("shield_checkout", JSON.stringify({error,...extra}));
+  return reply({error},status);
+};
 function valid(s, min = 2, max = 160) {
   return (
     typeof s === "string" &&
@@ -36,8 +41,8 @@ function parse(body) {
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)
   )
     return;
-  const phone = body.phone.replace(/[ ()-]/g, "").replace(/^0(?=[67]\d{8}$)/, "+40");
-  if (!/^\+[1-9]\d{6,14}$/.test(phone)) return;
+  const phone = normalizePhone(body.phone);
+  if (!phone) return;
   const quote = body.items === null;
   let details,
     total = null;
@@ -135,7 +140,13 @@ export default {
     } catch {
       return invalid();
     }
-    if (!values) return invalid();
+    if (!values) {
+      if(!normalizePhone(payload?.phone))return checkoutFailure("invalid_phone",400);
+      if(!valid(payload?.customer))return checkoutFailure("invalid_customer",400);
+      if(!valid(payload?.email)||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email))return checkoutFailure("invalid_email",400);
+      if(payload?.items!==null&&!normalizeBag(payload?.items))return checkoutFailure("invalid_configuration",400);
+      return checkoutFailure("invalid",400);
+    }
     try{
       const shop=await commerce(env.DB,true);
       const d=JSON.parse(values[6]);
@@ -151,32 +162,52 @@ export default {
         if(p.cost===null)costKnown=false;else cost+=item.quantity*p.cost;
        }
        let percent=0;const code=typeof payload.discount==="string"?payload.discount:"";
-       if(code){const r=code.startsWith("SR-")?await rewardDiscount(env.DB,code,values[4]):await discount(env.DB,code);if(!r)return invalid();percent=r.percent;}
+       if(code){const r=code.startsWith("SR-")?await rewardDiscount(env.DB,code,values[4]):await discount(env.DB,code);if(!r)return checkoutFailure("invalid_discount",409);percent=r.percent;}
        const reduction=Math.round(subtotal*percent/100);values[7]=subtotal-reduction;
        if(shop.settings.gift&&payload.gift===true&&payload.giftMessage!==undefined){if(!valid(payload.giftMessage,0,250))return invalid();d.giftMessage=payload.giftMessage.trim();}
        Object.assign(d,{subtotal,discount:reduction,discountCode:code,gift:shop.settings.gift&&payload.gift===true,cost:costKnown?cost:null});
        if(payload.expectedTotal!==undefined&&payload.expectedTotal!==values[7])return reply({error:"price_changed"},409);
       }
       values[6]=JSON.stringify(d);
-    }catch{return reply({error:"unavailable"},503);}
+    }catch{return checkoutFailure("catalog_unavailable",503);}
     if (values[1] === "order") {
       const d = JSON.parse(values[6]);
       try {
-        const response = await (env.PACKETA_FETCH || fetch)("https://widget.packeta.com/v6/pps/api/widget/v1/validate", {
-          method:"POST", headers:{"Content-Type":"application/json","X-Language":values[2]},
-          body:JSON.stringify({apiKey:env.PACKETA_WIDGET_KEY, options:{country:countries,cashOnDelivery:true},
-            point:d.carrierId ? {carrierId:d.carrierId,carrierPickupPointId:d.lockerId} : {id:d.lockerId}}),
-          signal:AbortSignal.timeout(8000)
-        });
-        if (!response.ok) return reply({error:"pickup_unavailable"},503);
-        const result = await response.json(), point = result.point, address = point?.address;
-        if (result.isValid !== true || !address || address.country !== d.country ||
-          !valid(point.name) || !valid(address.city) ||
-          (d.carrierId && String(point.carrierId) !== d.carrierId)) return invalid();
-        const full = [address.street,address.city,address.zip].filter(Boolean).join(", ");
-        if (!valid(full,2,240)) return invalid();
-        values[6] = JSON.stringify({...d,locker:point.name,city:address.city,lockerAddress:full,lockerVerified:true});
-      } catch { return reply({error:"pickup_unavailable"},503); }
+        const validate = async (cod) => {
+          const response=await (env.PACKETA_FETCH || fetch)("https://widget.packeta.com/v6/pps/api/widget/v1/validate", {
+            method:"POST", headers:{"Content-Type":"application/json","X-Language":values[2]},
+            body:JSON.stringify({apiKey:env.PACKETA_WIDGET_KEY,options:{country:countries,cashOnDelivery:cod},
+              point:d.carrierId?{carrierId:d.carrierId,carrierPickupPointId:d.lockerId}:{id:d.lockerId}}),
+            signal:AbortSignal.timeout(6000)
+          });
+          if(!response.ok) {
+            console.warn("shield_checkout_packeta_http",response.status);
+            return null;
+          }
+          return response.json();
+        };
+        let result=await validate(true), codVerified=true;
+        if(!result)return checkoutFailure("pickup_unavailable",503);
+        const codes=Array.isArray(result.errors)?result.errors.map(e=>e?.code).filter(c=>typeof c==="string"&&/^[A-Za-z]{1,48}$/.test(c)):[];
+        // Dispatch is manual. A geometrically valid point rejected ONLY for COD
+        // can be retained as a request, with manual payment confirmation required.
+        // Never bypass carrier restrictions, closure, capacity, or invalid points.
+        if(result.isValid===false&&codes.length>0&&codes.every(c=>c==="NoCashOnDelivery")){
+          console.warn("shield_checkout_packeta", "NoCashOnDelivery; checking point separately");
+          result=await validate(false);
+          codVerified=false;
+        }
+        if(!result)return checkoutFailure("pickup_unavailable",503);
+        if(result.isValid!==true)return checkoutFailure("pickup_invalid",400,{packetaCodes:codes});
+        const point=result.point,address=point?.address;
+        if(!address||String(address.country||"").toLowerCase()!==d.country||
+          !valid(point.name)||!valid(address.city)||
+          (d.carrierId&&String(point.carrierId)!==d.carrierId))
+          return checkoutFailure("pickup_mismatch",400);
+        const full=[address.street,address.city,address.zip].filter(Boolean).join(", ");
+        if(!valid(full,2,240))return checkoutFailure("pickup_mismatch",400);
+        values[6]=JSON.stringify({...d,locker:point.name,city:address.city,lockerAddress:full,lockerVerified:true,lockerCodVerified:codVerified});
+      }catch{return checkoutFailure("pickup_unavailable",503);}
     }
     try {
       const result = await env.DB.prepare(
@@ -184,23 +215,24 @@ export default {
       )
         .bind(...values)
         .run();
-      if (!result.success) return reply({}, 503);
+      if (!result.success) return checkoutFailure("storage_unavailable",503);
       if (result.meta.changes === 0) {
         const match = await env.DB.prepare(
           "SELECT id FROM orders WHERE id=? AND kind=? AND lang=? AND customer=? AND email=? AND phone=? AND details=? AND total_ron IS ?",
         )
           .bind(...values)
           .first();
-        if (!match) return reply({}, 409);
+        if (!match) return checkoutFailure("duplicate_conflict",409);
       }
       if(result.meta.changes>0)await notifyAdmin(env,'shield',values[1],ctx);
       try{await syncDocuments(env.DB,values[0]);}catch{}
-      return reply({ id: values[0], total: values[7] }, 201);
+      return reply({ id: values[0], total: values[7], ...(values[1]==="order"?{paymentConfirmationRequired:JSON.parse(values[6]).lockerCodVerified===false}:{}) }, 201);
     } catch(e) {
       if(String(e).includes("reward_invalid"))return reply({error:"invalid_discount"},409);
-      return reply({ error: "unavailable" }, 503);
+      return checkoutFailure("storage_unavailable",503);
     }
   },
 };
+
 
 

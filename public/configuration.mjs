@@ -48,3 +48,13 @@ export function photoKey(model,config){
   return [model,normalizeConstruction(config.construction),config.finish,config.hardware,config.technology||"NONE"].join("-").toLowerCase();
 }
 
+
+
+// Romanian national numbers and international numbers share one normalizer.
+export function normalizePhone(value) {
+  if(typeof value !== "string" || value.length > 40) return null;
+  let phone=value.trim().replace(/[\s().-]/g,"").replace(/^00/,"+");
+  phone=phone.replace(/^0(?=[67]\d{8}$)/,"+40").replace(/^\+400(?=[67]\d{8}$)/,"+40");
+  if(/^\+40/.test(phone) && !/^\+40[1-9]\d{8}$/.test(phone)) return null;
+  return /^\+[1-9]\d{6,14}$/.test(phone)?phone:null;
+}

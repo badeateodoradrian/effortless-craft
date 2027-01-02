@@ -15,3 +15,11 @@ binding = "DB"
 database_name = "shield-orders-eu"
 database_id = "a0f01bc3-9c71-498f-8aff-f93a4d053e68"
 
+
+
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false
+head_sampling_rate = 1
